@@ -1,10 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Editor from '@monaco-editor/react';
 import PdfViewer from './PdfViewer';
 import MarkdownRenderer from './MarkdownRenderer';
 import type { WeekContent } from './content';
 import { getAllWeeks } from './content';
-import { EXAM_BANK } from './content/examBank';
 
 // Global Pyodide instance
 declare global {
@@ -14,26 +13,163 @@ declare global {
   }
 }
 
-type ContentTab = 'lesson' | 'homework' | 'lab' | 'formulas' | 'exam';
+type ContentTab = 'lesson' | 'homework' | 'lab' | 'formulas';
 type RightTab = 'pdf' | 'editor';
 
-const WEEK_META = [
-  { id: 1, title: 'Introduction & Basic Concepts', slide: 'dsp01.pdf', hw: 'dsp_homework01.pdf' },
-  { id: 2, title: 'LTI Systems & Convolution', slide: 'dsp02.pdf', hw: 'dsp_homework02.pdf' },
-  { id: 3, title: 'Fourier Series & Transform', slide: 'dsp03.pdf', hw: 'dsp_homework03.pdf' },
-  { id: 4, title: 'Discrete-Time Fourier Transform', slide: 'dsp04.pdf', hw: 'dsp_homework04.pdf' },
-  { id: 5, title: 'Z-Transform', slide: 'dsp05.pdf', hw: 'dsp_homework05.pdf' },
-  { id: 6, title: 'Sampling & Reconstruction', slide: 'dsp06.pdf', hw: 'dsp_homework06.pdf' },
-  { id: 7, title: 'Discrete Fourier Transform', slide: 'dsp07.pdf', hw: 'dsp_homework07.pdf' },
-  { id: 8, title: 'Fast Fourier Transform', slide: 'dsp08.pdf', hw: 'dsp_homework08.pdf' },
-  { id: 9, title: 'IIR Filter Design', slide: 'dsp09.pdf', hw: 'dsp_homework09.pdf' },
-  { id: 10, title: 'FIR Filter Design', slide: 'dsp10.pdf', hw: 'dsp_homework10.pdf' },
-  { id: 11, title: 'Filter Structures', slide: 'dsp11.pdf', hw: 'dsp_homework11.pdf' },
-  { id: 12, title: 'Advanced Topics', slide: 'dsp12.pdf', hw: 'dsp_homework12.pdf' },
-  { id: 13, title: 'Review & Exam Prep', slide: 'dsp13.pdf', hw: null },
-  { id: 14, title: 'Final Exam Walkthrough', slide: 'dspexam24d.pdf', hw: null },
-  { id: 15, title: 'Python Coding Walkthrough', slide: null, hw: null },
-  { id: 16, title: 'Extra Exam Solutions', slide: null, hw: null },
+interface WeekMeta {
+  id: number;
+  title: string;
+  category: string;
+  slide: string | null;
+  hw: string | null;
+  hasLab?: boolean;
+}
+
+const WEEK_CATEGORIES = [
+  'Fundamentals & Signals',
+  'Transforms & Frequency',
+  'Digital Filter Design',
+  'Review & Walkthroughs',
+] as const;
+
+const WEEK_META: WeekMeta[] = [
+  { id: 1, title: 'Introduction & Basic Concepts', category: 'Fundamentals & Signals', slide: 'dsp01.pdf', hw: 'dsp_homework01.pdf', hasLab: true },
+  { id: 2, title: 'LTI Systems & Convolution', category: 'Fundamentals & Signals', slide: 'dsp02.pdf', hw: 'dsp_homework02.pdf', hasLab: true },
+  { id: 3, title: 'Fourier Series & Transform', category: 'Fundamentals & Signals', slide: 'dsp03.pdf', hw: 'dsp_homework03.pdf', hasLab: true },
+  { id: 4, title: 'Discrete-Time Fourier Transform', category: 'Transforms & Frequency', slide: 'dsp04.pdf', hw: 'dsp_homework04.pdf', hasLab: true },
+  { id: 5, title: 'Z-Transform', category: 'Transforms & Frequency', slide: 'dsp05.pdf', hw: 'dsp_homework05.pdf', hasLab: true },
+  { id: 6, title: 'Sampling & Reconstruction', category: 'Transforms & Frequency', slide: 'dsp06.pdf', hw: 'dsp_homework06.pdf', hasLab: true },
+  { id: 7, title: 'Discrete Fourier Transform', category: 'Transforms & Frequency', slide: 'dsp07.pdf', hw: 'dsp_homework07.pdf', hasLab: true },
+  { id: 8, title: 'Fast Fourier Transform', category: 'Transforms & Frequency', slide: 'dsp08.pdf', hw: 'dsp_homework08.pdf', hasLab: true },
+  { id: 9, title: 'IIR Filter Design', category: 'Digital Filter Design', slide: 'dsp09.pdf', hw: 'dsp_homework09.pdf', hasLab: true },
+  { id: 10, title: 'FIR Filter Design', category: 'Digital Filter Design', slide: 'dsp10.pdf', hw: 'dsp_homework10.pdf', hasLab: true },
+  { id: 11, title: 'Filter Structures', category: 'Digital Filter Design', slide: 'dsp11.pdf', hw: 'dsp_homework11.pdf', hasLab: true },
+  { id: 12, title: 'Advanced Topics', category: 'Digital Filter Design', slide: 'dsp12.pdf', hw: 'dsp_homework12.pdf', hasLab: true },
+  { id: 13, title: 'Review & Comprehensive Summary', category: 'Review & Walkthroughs', slide: 'dsp13.pdf', hw: null, hasLab: false },
+  { id: 14, title: 'Final Exam Walkthrough', category: 'Review & Walkthroughs', slide: 'dspexam24d.pdf', hw: null, hasLab: false },
+  { id: 15, title: 'Python Coding Walkthrough', category: 'Review & Walkthroughs', slide: null, hw: null, hasLab: true },
+  { id: 16, title: 'Extra Exam Solutions', category: 'Review & Walkthroughs', slide: null, hw: null, hasLab: false },
+];
+
+const CODE_PRESETS = [
+  {
+    name: 'Sine Waves + FFT Spectrum',
+    code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# Generate a compound test signal
+fs = 1000  # Sampling frequency in Hz
+t = np.arange(0, 0.2, 1/fs)
+f1, f2 = 50, 120
+x = np.sin(2 * np.pi * f1 * t) + 0.6 * np.sin(2 * np.pi * f2 * t)
+
+# Compute single-sided FFT
+N = len(x)
+X = np.fft.fft(x)
+freqs = np.fft.fftfreq(N, 1/fs)[:N // 2]
+magnitude = np.abs(X[:N // 2]) * 2 / N
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 5))
+ax1.plot(t * 1000, x, color='#88c0d0', lw=1.5)
+ax1.set_title('Time Domain Signal (50 Hz + 120 Hz)')
+ax1.set_xlabel('Time (ms)')
+ax1.set_ylabel('Amplitude')
+ax1.grid(True, alpha=0.3)
+
+ax2.stem(freqs, magnitude, linefmt='#a3be8c', markerfmt='o', basefmt=' ')
+ax2.set_title('Frequency Spectrum (Magnitude)')
+ax2.set_xlabel('Frequency (Hz)')
+ax2.set_ylabel('Magnitude')
+ax2.set_xlim(0, 250)
+ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()`,
+  },
+  {
+    name: 'Discrete Convolution (LTI)',
+    code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# Define input signal x[n] and impulse response h[n]
+x = np.array([1, 1, 1, 1, 1])
+h = np.array([1, 2, 3, 2, 1])
+y = np.convolve(x, h)
+
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+
+axes[0].stem(np.arange(len(x)), x, linefmt='#88c0d0')
+axes[0].set_title('Input x[n] (Pulse)')
+axes[0].grid(True, alpha=0.3)
+
+axes[1].stem(np.arange(len(h)), h, linefmt='#81a1c1')
+axes[1].set_title('Impulse Response h[n]')
+axes[1].grid(True, alpha=0.3)
+
+axes[2].stem(np.arange(len(y)), y, linefmt='#ebcb8b')
+axes[2].set_title('Output y[n] = x[n] * h[n]')
+axes[2].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()`,
+  },
+  {
+    name: 'Butterworth IIR Filter Response',
+    code: `import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal
+
+# Design a 4th order Butterworth lowpass filter
+b, a = signal.butter(4, 0.25, btype='low')
+w, h = signal.freqz(b, a)
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 5))
+ax1.plot(w / np.pi, 20 * np.log10(np.maximum(np.abs(h), 1e-5)), color='#88c0d0', lw=1.5)
+ax1.set_title('Butterworth Lowpass Filter Frequency Response')
+ax1.set_ylabel('Magnitude (dB)')
+ax1.grid(True, alpha=0.3)
+
+ax2.plot(w / np.pi, np.angle(h), color='#b48ead', lw=1.5)
+ax2.set_xlabel('Normalized Frequency (×π rad/sample)')
+ax2.set_ylabel('Phase (rad)')
+ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()`,
+  },
+  {
+    name: 'Z-Plane Pole-Zero Plot',
+    code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# Filter coefficients: H(z) = (1 - 0.5z^-1) / (1 - 0.9e^(j*pi/4)z^-1)(1 - 0.9e^(-j*pi/4)z^-1)
+zeros = np.array([0.5])
+poles = np.array([0.9 * np.exp(1j * np.pi/4), 0.9 * np.exp(-1j * np.pi/4)])
+
+fig, ax = plt.subplots(figsize=(6, 6))
+
+# Unit circle
+theta = np.linspace(0, 2*np.pi, 200)
+ax.plot(np.cos(theta), np.sin(theta), '--', color='#4c566a', label='Unit Circle')
+
+# Plot zeros and poles
+ax.scatter(np.real(zeros), np.imag(zeros), s=80, facecolors='none', edgecolors='#88c0d0', linewidth=2, label='Zeros (o)')
+ax.scatter(np.real(poles), np.imag(poles), s=80, marker='x', color='#bf616a', linewidth=2, label='Poles (x)')
+
+ax.axhline(0, color='#2e3440', lw=1)
+ax.axvline(0, color='#2e3440', lw=1)
+ax.set_xlim(-1.5, 1.5)
+ax.set_ylim(-1.5, 1.5)
+ax.set_aspect('equal')
+ax.set_title('Z-Plane Pole-Zero Plot')
+ax.set_xlabel('Real')
+ax.set_ylabel('Imaginary')
+ax.legend(loc='upper right')
+ax.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()`,
+  },
 ];
 
 const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -43,111 +179,45 @@ function App() {
   const [activeWeekId, setActiveWeekId] = useState<number | null>(null);
   const [contentTab, setContentTab] = useState<ContentTab>('lesson');
   const [rightTab, setRightTab] = useState<RightTab>('pdf');
-  
-  // Exam State
-  const [examTimer, setExamTimer] = useState(5400); // 90 minutes
-  const [isExamActive, setIsExamActive] = useState(false);
-  const [revealedSolutions, setRevealedSolutions] = useState<Set<number>>(new Set());
-  const [revealedCoding, setRevealedCoding] = useState<Set<number>>(new Set());
-  const timerRef = useRef<any>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const startExam = () => {
-    setIsExamActive(true);
-    setExamTimer(5400);
-    setContentTab('exam');
-    setRevealedSolutions(new Set());
-    setRevealedCoding(new Set());
-  };
+  // Accordion state: set of expanded concept indices
+  const [expandedConcepts, setExpandedConcepts] = useState<Set<number>>(new Set());
 
-  const stopExam = () => {
-    setIsExamActive(false);
-    clearInterval(timerRef.current);
-  };
-
-  const toggleSolution = (idx: number) => {
-    setRevealedSolutions(prev => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
-  };
-
-  const toggleCodingSolution = (idx: number) => {
-    setRevealedCoding(prev => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    if (isExamActive && examTimer > 0) {
-      timerRef.current = setInterval(() => {
-        setExamTimer(t => t - 1);
-      }, 1000);
-    } else {
-      clearInterval(timerRef.current);
-    }
-    return () => clearInterval(timerRef.current);
-  }, [isExamActive, examTimer]);
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const [expandedConcept, setExpandedConcept] = useState<number | null>(null);
-
+  // PDF Viewer state
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
   const [activePdfLabel, setActivePdfLabel] = useState('');
 
-  const [code, setCode] = useState(`import numpy as np
-import matplotlib.pyplot as plt
-
-# Example: Generate and plot a sinusoid
-fs = 1000
-t = np.arange(0, 0.1, 1/fs)
-x = np.sin(2 * np.pi * 50 * t) + 0.5 * np.sin(2 * np.pi * 120 * t)
-
-plt.figure(figsize=(10, 4))
-plt.plot(t * 1000, x)
-plt.xlabel('Time (ms)')
-plt.title('50 Hz + 120 Hz')
-plt.grid(True, alpha=0.3)
-plt.show()`);
+  // Code IDE state
+  const [code, setCode] = useState(CODE_PRESETS[0].code);
   const [codeOutput, setCodeOutput] = useState('');
   const [codeImages, setCodeImages] = useState<string[]>([]);
   const [codeRunning, setCodeRunning] = useState(false);
+  const [pyodideState, setPyodideState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [pyodideLoadingMsg, setPyodideLoadingMsg] = useState('');
 
   // Resizable pane state
-  const [rightPaneWidth, setRightPaneWidth] = useState(480);
+  const [rightPaneWidth, setRightPaneWidth] = useState(520);
   const [isResizing, setIsResizing] = useState(false);
-
-  const [outputHeight, setOutputHeight] = useState(250);
+  const [outputHeight, setOutputHeight] = useState(240);
   const [isResizingOutput, setIsResizingOutput] = useState(false);
 
   const startResizing = useCallback(() => setIsResizing(true), []);
   const stopResizing = useCallback(() => setIsResizing(false), []);
-  
   const startResizingOutput = useCallback(() => setIsResizingOutput(true), []);
   const stopResizingOutput = useCallback(() => setIsResizingOutput(false), []);
 
   const resize = useCallback(
     (mouseMoveEvent: MouseEvent) => {
       if (isResizing) {
-        // Calculate new width: window inner width - mouse X position
         const newWidth = document.body.clientWidth - mouseMoveEvent.clientX;
-        if (newWidth > 300 && newWidth < 1200) {
+        if (newWidth > 320 && newWidth < window.innerWidth - 300) {
           setRightPaneWidth(newWidth);
         }
       }
       if (isResizingOutput) {
-        // Calculate new height: window inner height - mouse Y position
         const newHeight = document.body.clientHeight - mouseMoveEvent.clientY;
-        if (newHeight > 100 && newHeight < document.body.clientHeight - 100) {
+        if (newHeight > 80 && newHeight < window.innerHeight - 150) {
           setOutputHeight(newHeight);
         }
       }
@@ -173,20 +243,34 @@ plt.show()`);
   const activeWeek = allWeeks.find(w => w.id === activeWeekId) || null;
   const weekMeta = WEEK_META.find(w => w.id === activeWeekId);
 
+  // Filtered weeks for sidebar
+  const filteredWeeks = useMemo(() => {
+    if (!searchQuery.trim()) return WEEK_META;
+    const q = searchQuery.toLowerCase().trim();
+    return WEEK_META.filter(w =>
+      w.title.toLowerCase().includes(q) ||
+      w.category.toLowerCase().includes(q) ||
+      String(w.id).includes(q)
+    );
+  }, [searchQuery]);
+
   const selectWeek = (id: number) => {
     setActiveWeekId(id);
     setContentTab('lesson');
-    setExpandedConcept(null);
+    setExpandedConcepts(new Set([0])); // expand first concept by default for convenience
     const meta = WEEK_META.find(w => w.id === id);
-    if (meta) {
+    if (meta && meta.slide) {
       setActivePdfUrl(`${API_BASE}/static/slides/${meta.slide}`);
       setActivePdfLabel(`Week ${id} Slides`);
+    } else {
+      setActivePdfUrl(null);
+      setActivePdfLabel('');
     }
   };
 
   const loadPdf = (type: 'slide' | 'homework') => {
     if (!weekMeta) return;
-    if (type === 'slide') {
+    if (type === 'slide' && weekMeta.slide) {
       setActivePdfUrl(`${API_BASE}/static/slides/${weekMeta.slide}`);
       setActivePdfLabel(`Week ${weekMeta.id} Slides`);
     } else if (weekMeta.hw) {
@@ -197,47 +281,47 @@ plt.show()`);
     setRightTab('pdf');
   };
 
-  const [pyodideLoadingMsg, setPyodideLoadingMsg] = useState('');
-
   const initPyodide = async () => {
     if (window.pyodideInstance) return window.pyodideInstance;
-    setPyodideLoadingMsg('⏳ Initializing Pyodide (this may take a minute on first run)...');
+    setPyodideState('loading');
+    setPyodideLoadingMsg('⏳ Initializing Pyodide WASM runtime...');
     try {
       const pyodide = await window.loadPyodide();
-      setPyodideLoadingMsg('⏳ Loading Python packages (numpy, scipy, matplotlib, sympy)...');
+      setPyodideLoadingMsg('⏳ Loading NumPy, SciPy, Matplotlib, SymPy...');
       await pyodide.loadPackage(['numpy', 'scipy', 'matplotlib', 'sympy']);
       window.pyodideInstance = pyodide;
+      setPyodideState('ready');
       setPyodideLoadingMsg('');
       return pyodide;
     } catch (e) {
       console.error(e);
-      setPyodideLoadingMsg('❌ Failed to load Pyodide.');
+      setPyodideState('error');
+      setPyodideLoadingMsg('❌ Failed to load Pyodide runtime.');
       throw e;
     }
   };
 
   useEffect(() => {
-    // Preload pyodide in background
+    // Preload pyodide in the background for instant executions
     initPyodide().catch(() => {});
   }, []);
 
   const handleCopyToIDE = useCallback((codeText: string) => {
     setCode(codeText);
     setRightTab('editor');
-    setCodeOutput('✅ Code copied! Press Ctrl+Enter or click ▶ Run to execute.');
+    setCodeOutput('✅ Code copied into workspace! Press Ctrl+Enter or click ▶ Run to execute.');
     setCodeImages([]);
   }, []);
 
   const handleRunCode = async () => {
     if (codeRunning) return;
     setCodeRunning(true);
-    setCodeOutput('⏳ Running locally via WebAssembly...');
+    setCodeOutput('⏳ Executing Python via WebAssembly in browser...');
     setCodeImages([]);
-    
+
     try {
       const pyodide = await initPyodide();
-      
-      // Inject setup code for matplotlib
+
       const setupCode = `
 import sys as __sys
 import io as __io
@@ -253,25 +337,22 @@ __sys.stderr = __io.StringIO()
 `;
       await pyodide.runPythonAsync(setupCode);
 
-      // Run user code
       try {
         await pyodide.runPythonAsync(code);
       } catch (err: any) {
-        // Output the error
         const stderr = await pyodide.runPythonAsync(`__sys.stderr.getvalue()`);
-        setCodeOutput(`❌ Error:\n${err}\n${stderr}`);
+        setCodeOutput(`❌ Runtime Error:\n${err}\n${stderr}`);
         setCodeRunning(false);
         return;
       }
 
-      // Capture output and figures
       const captureCode = `
 output = __sys.stdout.getvalue()
 figures = []
 for i in plt.get_fignums():
     fig = plt.figure(i)
     buf = __io.BytesIO()
-    fig.savefig(buf, format='png', bbox_inches='tight')
+    fig.savefig(buf, format='png', bbox_inches='tight', dpi=120)
     buf.seek(0)
     figures.append(__base64.b64encode(buf.read()).decode('utf-8'))
     plt.close(fig)
@@ -279,14 +360,31 @@ __json.dumps({"output": output, "figures": figures})
 `;
       const resultJson = await pyodide.runPythonAsync(captureCode);
       const { output, figures } = JSON.parse(resultJson);
-      
-      setCodeOutput(output || '✅ Executed successfully (no output).');
-      if (figures?.length) setCodeImages(figures);
 
+      setCodeOutput(output || '✅ Execution complete (no text output printed).');
+      if (figures?.length) setCodeImages(figures);
     } catch (e: any) {
-      setCodeOutput(`❌ Pyodide Error:\n${e}`);
+      setCodeOutput(`❌ Execution Error:\n${e}`);
     } finally {
       setCodeRunning(false);
+    }
+  };
+
+  const toggleConcept = (idx: number) => {
+    setExpandedConcepts(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const toggleAllConcepts = () => {
+    if (!activeWeek) return;
+    if (expandedConcepts.size === activeWeek.concepts.length) {
+      setExpandedConcepts(new Set());
+    } else {
+      setExpandedConcepts(new Set(activeWeek.concepts.map((_, i) => i)));
     }
   };
 
@@ -295,222 +393,213 @@ __json.dumps({"output": output, "figures": figures})
     { key: 'homework', label: '📝 Homework', accent: 'bg-nord-aurora-yellow' },
     { key: 'lab', label: '🧪 Lab Code', accent: 'bg-nord-aurora-green' },
     { key: 'formulas', label: '📐 Formulas', accent: 'bg-nord-aurora-purple' },
-    { key: 'exam', label: '🎯 Exam Sim', accent: 'bg-nord-aurora-red' },
   ];
+
+  // Previous and next week helpers
+  const currentWeekIndex = WEEK_META.findIndex(w => w.id === activeWeekId);
+  const prevWeek = currentWeekIndex > 0 ? WEEK_META[currentWeekIndex - 1] : null;
+  const nextWeek = currentWeekIndex >= 0 && currentWeekIndex < WEEK_META.length - 1 ? WEEK_META[currentWeekIndex + 1] : null;
 
   const renderContent = () => {
     if (!activeWeek) {
       return (
-        <div className="flex-1 flex items-center justify-center p-12">
-          <div className="text-center max-w-lg">
-            <div className="text-6xl mb-5">📚</div>
-            <h2 className="text-2xl font-bold text-nord-snow-2 mb-3">DSP Mastery</h2>
-            <p className="text-sm text-nord-polar-3 leading-relaxed mb-6">
-              13 weeks of comprehensive DSP teaching — concepts with intuitive explanations, LaTeX math, 
-              runnable Python code, homework hints, and lab walkthroughs. All pre-written and instantly available.
-            </p>
-            <p className="text-xs text-nord-polar-3/60">← Select a week from the sidebar to begin</p>
+        <div className="flex-1 flex items-center justify-center p-8 sm:p-12 overflow-y-auto">
+          <div className="max-w-2xl w-full">
+            {/* Hero Header */}
+            <div className="text-center mb-10">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-nord-frost-1/20 via-nord-frost-2/20 to-nord-frost-3/20 border border-nord-frost-1/30 text-nord-frost-1 text-2xl font-bold mb-4 shadow-lg">
+                Σ
+              </div>
+              <h2 className="text-3xl font-extrabold text-nord-snow-2 tracking-tight mb-3">
+                DSP Mastery Tutor
+              </h2>
+              <p className="text-sm text-nord-polar-3 leading-relaxed max-w-lg mx-auto">
+                Comprehensive Digital Signal Processing curriculum. Step-by-step mathematical derivations, LaTeX formulas with interactive definitions, fully solved homework assignments, and runnable Python simulations.
+              </p>
+            </div>
+
+            {/* Quick Action Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+              <button
+                onClick={() => selectWeek(1)}
+                className="text-left p-4 rounded-xl bg-nord-elevated hover:bg-nord-polar-0/40 border border-nord-border hover:border-nord-frost-1/50 transition-all group"
+              >
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <span className="text-lg">🚀</span>
+                  <h4 className="text-sm font-bold text-nord-snow-1 group-hover:text-nord-frost-1 transition-colors">
+                    Start From Week 1
+                  </h4>
+                </div>
+                <p className="text-xs text-nord-polar-3">
+                  Intro to discrete signals, sinusoidal frequencies, aliasing, and ADC fundamentals.
+                </p>
+              </button>
+
+              <button
+                onClick={() => selectWeek(5)}
+                className="text-left p-4 rounded-xl bg-nord-elevated hover:bg-nord-polar-0/40 border border-nord-border hover:border-nord-aurora-yellow/50 transition-all group"
+              >
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <span className="text-lg">🔄</span>
+                  <h4 className="text-sm font-bold text-nord-snow-1 group-hover:text-nord-aurora-yellow transition-colors">
+                    Z-Transform Deep Dive
+                  </h4>
+                </div>
+                <p className="text-xs text-nord-polar-3">
+                  ROC regions of convergence, transfer functions, pole-zero stability, and inverse transforms.
+                </p>
+              </button>
+
+              <button
+                onClick={() => selectWeek(10)}
+                className="text-left p-4 rounded-xl bg-nord-elevated hover:bg-nord-polar-0/40 border border-nord-border hover:border-nord-aurora-green/50 transition-all group"
+              >
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <span className="text-lg">🎛️</span>
+                  <h4 className="text-sm font-bold text-nord-snow-1 group-hover:text-nord-aurora-green transition-colors">
+                    FIR Filter Design
+                  </h4>
+                </div>
+                <p className="text-xs text-nord-polar-3">
+                  Linear-phase filters, windowing methods (Hamming, Blackman, Kaiser), and Parks-McClellan.
+                </p>
+              </button>
+
+              <button
+                onClick={() => selectWeek(15)}
+                className="text-left p-4 rounded-xl bg-nord-elevated hover:bg-nord-polar-0/40 border border-nord-border hover:border-nord-aurora-purple/50 transition-all group"
+              >
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <span className="text-lg">🐍</span>
+                  <h4 className="text-sm font-bold text-nord-snow-1 group-hover:text-nord-aurora-purple transition-colors">
+                    Python Lab Walkthroughs
+                  </h4>
+                </div>
+                <p className="text-xs text-nord-polar-3">
+                  Practical NumPy & SciPy signal processing exercises with in-browser execution.
+                </p>
+              </button>
+            </div>
+
+            {/* Quick Stats Pill */}
+            <div className="flex items-center justify-center gap-4 text-[0.72rem] text-nord-polar-3 pt-4 border-t border-nord-border/50">
+              <span className="flex items-center gap-1.5">📚 16 Full Modules</span>
+              <span>•</span>
+              <span className="flex items-center gap-1.5">📄 13 Slide Decks</span>
+              <span>•</span>
+              <span className="flex items-center gap-1.5">✍️ 12 Homework Sets</span>
+              <span>•</span>
+              <span className="flex items-center gap-1.5">⚡ Browser IDE</span>
+            </div>
           </div>
         </div>
       );
     }
 
-    const examData = EXAM_BANK[activeWeekId || 0];
-
     switch (contentTab) {
-      case 'exam':
-        if (!examData) {
-          return (
-            <div className="flex-1 flex items-center justify-center p-12">
-              <div className="text-center max-w-sm">
-                <div className="text-4xl mb-4">🚧</div>
-                <h3 className="text-lg font-bold text-nord-snow-1 mb-2">No Exam Content Yet</h3>
-                <p className="text-xs text-nord-polar-3 leading-relaxed">
-                  Exam questions for Week {activeWeekId} are not available. Try a different week or check back later.
-                </p>
-              </div>
-            </div>
-          );
-        }
-        return (
-          <div className="p-6 space-y-6">
-            <div className="flex items-center justify-between bg-nord-aurora-red/10 border border-nord-aurora-red/20 p-4 rounded-xl">
-              <div>
-                <h2 className="text-sm font-bold text-nord-aurora-red uppercase tracking-wider">Exam Simulator Mode</h2>
-                <p className="text-[0.65rem] text-nord-polar-3 mt-1">Solving mutations of Homework {activeWeekId}</p>
-              </div>
-              <div className="text-right">
-                <div className={`text-xl font-mono font-bold ${examTimer < 600 ? 'text-nord-aurora-red animate-pulse' : 'text-nord-snow-2'}`}>
-                  {formatTime(examTimer)}
-                </div>
-                <p className="text-[0.55rem] text-nord-polar-3 uppercase">Time Remaining</p>
-              </div>
-            </div>
-
-            {!isExamActive ? (
-              <div className="text-center py-10 border-2 border-dashed border-nord-border rounded-2xl">
-                <div className="text-4xl mb-4">⏱️</div>
-                <h3 className="text-lg font-bold text-nord-snow-1">Ready for the challenge?</h3>
-                <p className="text-xs text-nord-polar-3 mb-3 max-w-sm mx-auto">
-                  You will get {examData.theoretical.length} theoretical exercise{examData.theoretical.length !== 1 ? 's' : ''} and {examData.coding.length} coding challenge{examData.coding.length !== 1 ? 's' : ''} for Week {activeWeekId}.
-                </p>
-                <p className="text-[0.6rem] text-nord-polar-3/60 mb-6 max-w-sm mx-auto">
-                  Solutions are hidden until you choose to reveal them individually.
-                </p>
-                <button onClick={startExam} className="px-6 py-2.5 bg-nord-aurora-red text-nord-bg font-bold rounded-xl hover:scale-105 transition-transform">
-                  Start Timer & Simulator
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-8 animate-fade-in">
-                {/* Stop Exam Button */}
-                <div className="flex justify-end">
-                  <button 
-                    onClick={stopExam}
-                    className="text-[0.65rem] font-semibold text-nord-polar-3 hover:text-nord-aurora-red border border-nord-border hover:border-nord-aurora-red/30 px-3 py-1.5 rounded-lg transition-all"
-                  >
-                    ■ Stop Exam
-                  </button>
-                </div>
-
-                {/* Theoretical Part */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 bg-nord-frost-1/20 text-nord-frost-1 text-[0.6rem] font-bold rounded uppercase">Part 1: Theoretical ({examData.theoretical.length} questions)</span>
-                  </div>
-                  {examData.theoretical.map((prob, idx) => (
-                    <div key={idx} className="bg-nord-elevated p-5 rounded-2xl border border-nord-border">
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="w-6 h-6 rounded-lg bg-nord-frost-1/15 text-nord-frost-1 text-[0.65rem] font-bold flex items-center justify-center">{idx + 1}</span>
-                        <h4 className="text-sm font-bold text-nord-snow-1">{prob.title}</h4>
-                      </div>
-                      <MarkdownRenderer content={prob.problem} />
-                      
-                      <div className="mt-6 pt-4 border-t border-nord-border/50">
-                        <div className="bg-nord-aurora-yellow/5 p-3 rounded-lg border border-nord-aurora-yellow/20 mb-3">
-                          <p className="text-[0.65rem] font-bold text-nord-aurora-yellow uppercase mb-1">💡 Professor's Hint (Exam Trap)</p>
-                          <p className="text-xs text-nord-snow-2 italic">{prob.trap_hint}</p>
-                        </div>
-                        
-                        {!revealedSolutions.has(idx) ? (
-                          <button onClick={() => toggleSolution(idx)} className="text-xs font-bold text-nord-frost-1 hover:text-nord-frost-2 transition-colors">
-                            Reveal Step-by-Step Solution →
-                          </button>
-                        ) : (
-                          <div className="space-y-3 animate-slide-up">
-                            <p className="text-[0.65rem] font-bold text-nord-aurora-green uppercase">✅ Detailed Derivation</p>
-                            <div className="bg-nord-bg/50 p-4 rounded-xl text-xs leading-relaxed text-nord-snow-0">
-                              <MarkdownRenderer content={prob.solution} />
-                            </div>
-                            <button onClick={() => toggleSolution(idx)} className="text-[0.65rem] text-nord-polar-3 hover:text-nord-snow-0 underline">Hide solution</button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Coding Part */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 bg-nord-aurora-green/20 text-nord-aurora-green text-[0.6rem] font-bold rounded uppercase">Part 2: Coding ({examData.coding.length} challenges)</span>
-                  </div>
-                  {examData.coding.map((task, idx) => (
-                    <div key={idx} className="bg-nord-elevated p-5 rounded-2xl border border-nord-border">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="w-6 h-6 rounded-lg bg-nord-aurora-green/15 text-nord-aurora-green text-[0.65rem] font-bold flex items-center justify-center">{idx + 1}</span>
-                        <h4 className="text-sm font-bold text-nord-snow-1">{task.title}</h4>
-                      </div>
-                      <p className="text-xs text-nord-snow-0 mb-4 leading-relaxed">{task.description}</p>
-                      <div className="flex gap-2">
-                        <button 
-                          onClick={() => handleCopyToIDE(task.starter_code)}
-                          className="text-[0.65rem] font-bold text-nord-aurora-green bg-nord-aurora-green/10 px-3 py-1.5 rounded-lg hover:bg-nord-aurora-green/20 transition-all"
-                        >
-                          ⚡ Load Starter Code in IDE
-                        </button>
-                      </div>
-                      
-                      <div className="mt-4 pt-3 border-t border-nord-border/50">
-                        {!revealedCoding.has(idx) ? (
-                          <button onClick={() => toggleCodingSolution(idx)} className="text-xs font-bold text-nord-frost-1 hover:text-nord-frost-2 transition-colors">
-                            Reveal Solution Code →
-                          </button>
-                        ) : (
-                          <div className="space-y-3 animate-slide-up">
-                            <div className="flex items-center justify-between">
-                              <p className="text-[0.65rem] font-bold text-nord-aurora-green uppercase">✅ Solution</p>
-                              <div className="flex gap-2">
-                                <button 
-                                  onClick={() => handleCopyToIDE(task.solution_code)}
-                                  className="text-[0.6rem] font-semibold text-nord-aurora-green hover:text-nord-aurora-green/80 transition-colors"
-                                >
-                                  → Load in IDE
-                                </button>
-                                <button onClick={() => toggleCodingSolution(idx)} className="text-[0.6rem] text-nord-polar-3 hover:text-nord-snow-0 underline">Hide</button>
-                              </div>
-                            </div>
-                            <div className="bg-nord-bg/50 p-4 rounded-xl">
-                              <MarkdownRenderer content={'```python\n' + task.solution_code + '\n```'} onCopyToIDE={handleCopyToIDE} />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-
       case 'lesson':
         return (
-          <div className="p-6 space-y-4">
-            <div className="mb-6">
+          <div className="p-6 space-y-6">
+            <div className="mb-4">
               <MarkdownRenderer content={activeWeek.bigPicture} onCopyToIDE={handleCopyToIDE} />
             </div>
-            <h2 className="text-xs font-bold text-nord-frost-1 uppercase tracking-[0.15em] mb-3">
-              Core Concepts ({activeWeek.concepts.length})
-            </h2>
-            <div className="space-y-1.5">
-              {activeWeek.concepts.map((concept, idx) => (
-                <div key={idx} className="border border-nord-border rounded-xl overflow-hidden">
-                  <button
-                    onClick={() => setExpandedConcept(expandedConcept === idx ? null : idx)}
-                    className="w-full text-left px-4 py-3 bg-nord-elevated hover:bg-nord-polar-0/30 transition-colors flex items-center justify-between group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-[0.65rem] font-bold text-nord-frost-1 bg-nord-frost-1/10 w-5 h-5 flex items-center justify-center rounded">
-                        {idx + 1}
-                      </span>
-                      <span className="font-semibold text-sm text-nord-snow-1 group-hover:text-nord-snow-2 transition-colors">
-                        {concept.name}
-                      </span>
-                    </div>
-                    <svg className={`w-4 h-4 text-nord-polar-3 transition-transform duration-200 ${expandedConcept === idx ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  {expandedConcept === idx && (
-                    <div className="px-5 py-4 border-t border-nord-border bg-nord-surface/50 animate-slide-up">
-                      <MarkdownRenderer content={concept.explanation} onCopyToIDE={handleCopyToIDE} />
-                    </div>
-                  )}
-                </div>
-              ))}
+
+            <div className="flex items-center justify-between pt-2 border-t border-nord-border/50">
+              <h2 className="text-xs font-bold text-nord-frost-1 uppercase tracking-[0.15em]">
+                Core Concepts ({activeWeek.concepts.length})
+              </h2>
+              <button
+                onClick={toggleAllConcepts}
+                className="text-[0.68rem] font-semibold text-nord-polar-3 hover:text-nord-frost-1 px-2 py-1 rounded border border-nord-border hover:border-nord-frost-1/30 transition-all"
+              >
+                {expandedConcepts.size === activeWeek.concepts.length ? 'Collapse All' : 'Expand All'}
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {activeWeek.concepts.map((concept, idx) => {
+                const isExpanded = expandedConcepts.has(idx);
+                return (
+                  <div key={idx} className="border border-nord-border rounded-xl overflow-hidden shadow-sm">
+                    <button
+                      onClick={() => toggleConcept(idx)}
+                      className={`w-full text-left px-4 py-3 transition-colors flex items-center justify-between group ${
+                        isExpanded ? 'bg-nord-elevated text-nord-snow-2' : 'bg-nord-surface hover:bg-nord-elevated/70 text-nord-snow-1'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className={`text-[0.65rem] font-bold w-5 h-5 flex items-center justify-center rounded transition-colors ${
+                          isExpanded ? 'bg-nord-frost-1 text-nord-bg' : 'bg-nord-frost-1/10 text-nord-frost-1'
+                        }`}>
+                          {idx + 1}
+                        </span>
+                        <span className="font-semibold text-sm">
+                          {concept.name}
+                        </span>
+                      </div>
+                      <svg
+                        className={`w-4 h-4 text-nord-polar-3 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    {isExpanded && (
+                      <div className="px-5 py-4 border-t border-nord-border bg-nord-surface/40 animate-slide-up">
+                        <MarkdownRenderer content={concept.explanation} onCopyToIDE={handleCopyToIDE} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Nav Bar */}
+            <div className="pt-8 border-t border-nord-border flex items-center justify-between text-xs">
+              {prevWeek ? (
+                <button
+                  onClick={() => selectWeek(prevWeek.id)}
+                  className="flex items-center gap-2 text-nord-polar-3 hover:text-nord-frost-1 px-3 py-2 rounded-lg border border-nord-border hover:border-nord-frost-1/40 transition-all"
+                >
+                  <span>←</span>
+                  <span className="font-semibold">Week {prevWeek.id}:</span>
+                  <span className="truncate max-w-[160px] sm:max-w-[220px]">{prevWeek.title}</span>
+                </button>
+              ) : <div />}
+
+              {nextWeek ? (
+                <button
+                  onClick={() => selectWeek(nextWeek.id)}
+                  className="flex items-center gap-2 text-nord-polar-3 hover:text-nord-frost-1 px-3 py-2 rounded-lg border border-nord-border hover:border-nord-frost-1/40 transition-all ml-auto"
+                >
+                  <span className="font-semibold">Week {nextWeek.id}:</span>
+                  <span className="truncate max-w-[160px] sm:max-w-[220px]">{nextWeek.title}</span>
+                  <span>→</span>
+                </button>
+              ) : <div />}
             </div>
           </div>
         );
 
       case 'homework':
         return (
-          <div className="p-6">
-            <div className="flex items-center gap-3 mb-5">
-              <h2 className="text-xs font-bold text-nord-aurora-yellow uppercase tracking-[0.15em]">Homework Guide</h2>
+          <div className="p-6 space-y-6">
+            <div className="flex items-center justify-between pb-3 border-b border-nord-border">
+              <div>
+                <h2 className="text-xs font-bold text-nord-aurora-yellow uppercase tracking-[0.15em]">
+                  Homework Guide & Detailed Solutions
+                </h2>
+                <p className="text-xs text-nord-polar-3 mt-0.5">Comprehensive derivations and problem steps</p>
+              </div>
               {weekMeta?.hw && (
-                <button onClick={() => loadPdf('homework')} className="text-[0.7rem] font-semibold text-nord-frost-1 bg-nord-frost-1/10 px-2.5 py-1 rounded-md hover:bg-nord-frost-1/20 transition-colors">
-                  📄 Open HW PDF →
+                <button
+                  onClick={() => loadPdf('homework')}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-nord-aurora-yellow bg-nord-aurora-yellow/10 hover:bg-nord-aurora-yellow/20 border border-nord-aurora-yellow/30 px-3 py-1.5 rounded-lg transition-all"
+                >
+                  <span>📄</span>
+                  <span>Open Assignment PDF</span>
                 </button>
               )}
             </div>
@@ -520,16 +609,35 @@ __json.dumps({"output": output, "figures": figures})
 
       case 'lab':
         return (
-          <div className="p-6">
-            <h2 className="text-xs font-bold text-nord-aurora-green uppercase tracking-[0.15em] mb-5">Lab Code Walkthrough</h2>
+          <div className="p-6 space-y-6">
+            <div className="flex items-center justify-between pb-3 border-b border-nord-border">
+              <div>
+                <h2 className="text-xs font-bold text-nord-aurora-green uppercase tracking-[0.15em]">
+                  Lab Code Walkthrough
+                </h2>
+                <p className="text-xs text-nord-polar-3 mt-0.5">Hands-on algorithms and practical numerical implementations</p>
+              </div>
+              <button
+                onClick={() => setRightTab('editor')}
+                className="flex items-center gap-1.5 text-xs font-semibold text-nord-aurora-green bg-nord-aurora-green/10 hover:bg-nord-aurora-green/20 border border-nord-aurora-green/30 px-3 py-1.5 rounded-lg transition-all"
+              >
+                <span>💻</span>
+                <span>Open in Python IDE</span>
+              </button>
+            </div>
             <MarkdownRenderer content={activeWeek.labWalkthrough} onCopyToIDE={handleCopyToIDE} />
           </div>
         );
 
       case 'formulas':
         return (
-          <div className="p-6">
-            <h2 className="text-xs font-bold text-nord-aurora-purple uppercase tracking-[0.15em] mb-5">Key Formulas — Quick Reference</h2>
+          <div className="p-6 space-y-6">
+            <div className="pb-3 border-b border-nord-border">
+              <h2 className="text-xs font-bold text-nord-aurora-purple uppercase tracking-[0.15em]">
+                Key Formulas — Quick Reference
+              </h2>
+              <p className="text-xs text-nord-polar-3 mt-0.5">Essential equations, theorems, and mathematical transforms</p>
+            </div>
             <MarkdownRenderer content={activeWeek.keyFormulas} onCopyToIDE={handleCopyToIDE} />
           </div>
         );
@@ -537,128 +645,260 @@ __json.dumps({"output": output, "figures": figures})
   };
 
   return (
-    <div 
+    <div
       className="flex h-screen w-full bg-nord-bg text-nord-snow-0 font-sans overflow-hidden"
       style={{ userSelect: (isResizing || isResizingOutput) ? 'none' : 'auto' }}
     >
-
       {/* ═══ Left: Week Navigator ═══ */}
-      <div className="w-52 bg-nord-surface border-r border-nord-border flex flex-col shrink-0">
-        <div className="p-3 border-b border-nord-border">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-nord-frost-1 to-nord-frost-3 flex items-center justify-center text-xs font-bold text-nord-bg">Σ</div>
+      <div className="w-64 bg-nord-surface border-r border-nord-border flex flex-col shrink-0">
+        {/* Brand Header */}
+        <div className="p-3 border-b border-nord-border bg-nord-surface">
+          <div 
+            onClick={() => setActiveWeekId(null)}
+            className="flex items-center gap-2.5 cursor-pointer hover:opacity-90 transition-opacity"
+          >
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-nord-frost-1 to-nord-frost-3 flex items-center justify-center text-xs font-bold text-nord-bg shadow-sm">
+              Σ
+            </div>
             <div>
-              <h1 className="text-sm font-bold text-nord-snow-2">DSP Mastery</h1>
-              <p className="text-[0.55rem] text-nord-polar-3 font-medium tracking-wider uppercase">Interactive Tutor</p>
+              <h1 className="text-sm font-bold text-nord-snow-2 tracking-tight">DSP Mastery</h1>
+              <p className="text-[0.58rem] text-nord-polar-3 font-semibold tracking-wider uppercase">Interactive Tutor</p>
             </div>
           </div>
-          <button 
-            onClick={() => setContentTab('exam')}
-            className="w-full mt-3 py-2 bg-nord-aurora-red/10 text-nord-aurora-red text-[0.65rem] font-bold uppercase rounded-lg border border-nord-aurora-red/30 hover:bg-nord-aurora-red/20 transition-all flex items-center justify-center gap-2"
-          >
-            🎯 Exam Simulator
-          </button>
+
+          {/* Quick Search */}
+          <div className="mt-3 relative">
+            <input
+              type="text"
+              placeholder="Search weeks, topics..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-nord-elevated border border-nord-border rounded-lg pl-7 pr-7 py-1.5 text-xs text-nord-snow-1 placeholder-nord-polar-3/60 focus:outline-none focus:border-nord-frost-1 transition-colors"
+            />
+            <svg
+              className="w-3.5 h-3.5 text-nord-polar-3 absolute left-2 top-2"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1.5 text-xs text-nord-polar-3 hover:text-nord-snow-1"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-1.5 px-1.5 space-y-0.5">
-          {WEEK_META.map(meta => (
-            <button
-              key={meta.id}
-              onClick={() => selectWeek(meta.id)}
-              className={`week-card w-full text-left px-2.5 py-2 rounded-lg transition-all text-[0.73rem] leading-snug ${
-                activeWeekId === meta.id
-                  ? 'active bg-nord-frost-1/10 text-nord-snow-2'
-                  : 'text-nord-snow-0/50 hover:bg-nord-elevated hover:text-nord-snow-0/80'
-              }`}
-            >
-              <div className="flex items-start gap-2">
-                <span className={`text-[0.55rem] font-bold w-5 text-center py-0.5 rounded shrink-0 mt-0.5 ${
-                  activeWeekId === meta.id ? 'bg-nord-frost-1/20 text-nord-frost-1' : 'bg-nord-polar-0/40 text-nord-polar-3'
-                }`}>
-                  {meta.id}
-                </span>
-                <span className="font-medium">{meta.title}</span>
+        {/* Weeks List */}
+        <div className="flex-1 overflow-y-auto py-2 px-2 space-y-4">
+          {WEEK_CATEGORIES.map(category => {
+            const weeksInCat = filteredWeeks.filter(w => w.category === category);
+            if (weeksInCat.length === 0) return null;
+
+            return (
+              <div key={category} className="space-y-1">
+                <div className="px-2 py-1 text-[0.62rem] font-bold text-nord-polar-3 uppercase tracking-wider">
+                  {category}
+                </div>
+                {weeksInCat.map(meta => {
+                  const isActive = activeWeekId === meta.id;
+                  return (
+                    <button
+                      key={meta.id}
+                      onClick={() => selectWeek(meta.id)}
+                      className={`week-card w-full text-left px-2.5 py-2 rounded-lg transition-all text-xs leading-snug flex items-start gap-2.5 ${
+                        isActive
+                          ? 'active bg-nord-frost-1/15 text-nord-snow-2 font-medium border border-nord-frost-1/30 shadow-sm'
+                          : 'text-nord-snow-0/60 hover:bg-nord-elevated hover:text-nord-snow-0/90'
+                      }`}
+                    >
+                      <span
+                        className={`text-[0.62rem] font-bold w-5 h-5 flex items-center justify-center rounded shrink-0 mt-0.5 ${
+                          isActive ? 'bg-nord-frost-1 text-nord-bg' : 'bg-nord-polar-0/40 text-nord-polar-3'
+                        }`}
+                      >
+                        {meta.id}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{meta.title}</div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          {meta.slide && (
+                            <span className="text-[0.55rem] text-nord-frost-1/70 bg-nord-frost-1/10 px-1 rounded">
+                              Slides
+                            </span>
+                          )}
+                          {meta.hw && (
+                            <span className="text-[0.55rem] text-nord-aurora-yellow/70 bg-nord-aurora-yellow/10 px-1 rounded">
+                              HW
+                            </span>
+                          )}
+                          {meta.hasLab && (
+                            <span className="text-[0.55rem] text-nord-aurora-green/70 bg-nord-aurora-green/10 px-1 rounded">
+                              Lab
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
       {/* ═══ Middle: Teaching Content ═══ */}
       <div className="flex-1 flex flex-col min-w-0 border-r border-nord-border">
-        <div className="flex border-b border-nord-border bg-nord-surface shrink-0">
-          {CONTENT_TABS.map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => { setContentTab(tab.key); setExpandedConcept(null); }}
-              className={`px-4 py-2.5 text-[0.78rem] font-semibold transition-all relative ${
-                contentTab === tab.key ? 'text-nord-snow-2' : 'text-nord-polar-3 hover:text-nord-snow-0'
-              }`}
-            >
-              {tab.label}
-              {contentTab === tab.key && <div className={`absolute bottom-0 left-0 right-0 h-0.5 ${tab.accent}`} />}
-            </button>
-          ))}
-          <div className="flex-1" />
+        {/* Top Header Toolbar */}
+        <div className="flex items-center justify-between border-b border-nord-border bg-nord-surface px-4 py-2 shrink-0">
+          <div className="flex items-center gap-1">
+            {CONTENT_TABS.map(tab => {
+              const isSelected = contentTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => {
+                    setContentTab(tab.key);
+                    if (tab.key === 'lesson' && expandedConcepts.size === 0) {
+                      setExpandedConcepts(new Set([0]));
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all relative ${
+                    isSelected
+                      ? 'text-nord-snow-2 bg-nord-elevated border border-nord-border'
+                      : 'text-nord-polar-3 hover:text-nord-snow-0 hover:bg-nord-polar-0/20'
+                  }`}
+                >
+                  {tab.label}
+                  {isSelected && (
+                    <div className={`absolute -bottom-2 left-2 right-2 h-0.5 ${tab.accent} rounded-full`} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick PDF buttons */}
           {weekMeta && (
-            <div className="flex items-center gap-1 pr-2">
-              <button onClick={() => loadPdf('slide')} className="text-[0.65rem] font-medium text-nord-frost-0/50 hover:text-nord-frost-1 px-2 py-1 rounded transition-colors">
-                📖 Slides
-              </button>
+            <div className="flex items-center gap-1.5">
+              {weekMeta.slide && (
+                <button
+                  onClick={() => loadPdf('slide')}
+                  className="text-[0.68rem] font-semibold text-nord-frost-1 bg-nord-frost-1/10 hover:bg-nord-frost-1/20 border border-nord-frost-1/25 px-2.5 py-1 rounded-md transition-all flex items-center gap-1"
+                >
+                  <span>📖</span>
+                  <span>Slides</span>
+                </button>
+              )}
               {weekMeta.hw && (
-                <button onClick={() => loadPdf('homework')} className="text-[0.65rem] font-medium text-nord-aurora-yellow/50 hover:text-nord-aurora-yellow px-2 py-1 rounded transition-colors">
-                  📝 HW
+                <button
+                  onClick={() => loadPdf('homework')}
+                  className="text-[0.68rem] font-semibold text-nord-aurora-yellow bg-nord-aurora-yellow/10 hover:bg-nord-aurora-yellow/20 border border-nord-aurora-yellow/25 px-2.5 py-1 rounded-md transition-all flex items-center gap-1"
+                >
+                  <span>📝</span>
+                  <span>HW PDF</span>
                 </button>
               )}
             </div>
           )}
         </div>
+
+        {/* Content Body */}
         <div className="flex-1 overflow-y-auto">{renderContent()}</div>
       </div>
 
-      {/* ═══ Resizer ═══ */}
+      {/* ═══ Vertical Resizer Handle ═══ */}
       <div
-        className={`w-1.5 hover:bg-nord-frost-1 cursor-col-resize shrink-0 z-10 transition-colors ${isResizing ? 'bg-nord-frost-1' : 'bg-nord-border'}`}
+        className={`w-1.5 hover:bg-nord-frost-1 cursor-col-resize shrink-0 z-10 transition-colors flex items-center justify-center ${
+          isResizing ? 'bg-nord-frost-1' : 'bg-nord-border'
+        }`}
         onMouseDown={startResizing}
+        title="Drag to resize workspace"
       />
 
-      {/* ═══ Right: PDF + IDE ═══ */}
-      <div 
+      {/* ═══ Right: PDF + Python Code IDE ═══ */}
+      <div
         className="flex flex-col bg-nord-bg shrink-0"
         style={{ width: `${rightPaneWidth}px` }}
       >
-        <div className="flex border-b border-nord-border bg-nord-surface shrink-0">
-          {([
-            { key: 'pdf' as RightTab, label: '📄 PDF Viewer' },
-            { key: 'editor' as RightTab, label: '💻 Code IDE' },
-          ]).map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setRightTab(tab.key)}
-              className={`px-4 py-2.5 text-[0.78rem] font-semibold transition-all relative ${
-                rightTab === tab.key ? 'text-nord-snow-2' : 'text-nord-polar-3 hover:text-nord-snow-0'
-              }`}
-            >
-              {tab.label}
-              {rightTab === tab.key && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-nord-frost-1" />}
-            </button>
-          ))}
+        {/* Right Pane Header */}
+        <div className="flex items-center justify-between border-b border-nord-border bg-nord-surface px-2 py-1.5 shrink-0">
+          <div className="flex gap-1">
+            {([
+              { key: 'pdf' as RightTab, label: '📄 PDF Viewer' },
+              { key: 'editor' as RightTab, label: '💻 Python IDE' },
+            ]).map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setRightTab(tab.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  rightTab === tab.key
+                    ? 'text-nord-snow-2 bg-nord-elevated border border-nord-border'
+                    : 'text-nord-polar-3 hover:text-nord-snow-0 hover:bg-nord-polar-0/20'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {rightTab === 'pdf' && activePdfLabel && (
-            <div className="flex-1 flex items-center justify-end pr-3">
-              <span className="text-[0.6rem] text-nord-polar-3 truncate max-w-[200px]">{activePdfLabel}</span>
+            <span className="text-[0.65rem] text-nord-polar-3 truncate max-w-[200px] font-medium pr-2">
+              {activePdfLabel}
+            </span>
+          )}
+
+          {rightTab === 'editor' && (
+            <div className="flex items-center gap-2 pr-1">
+              <span className={`text-[0.62rem] font-semibold px-2 py-0.5 rounded ${
+                pyodideState === 'ready' ? 'text-nord-aurora-green bg-nord-aurora-green/10' :
+                pyodideState === 'loading' ? 'text-nord-aurora-yellow bg-nord-aurora-yellow/10' :
+                'text-nord-polar-3 bg-nord-polar-0/30'
+              }`}>
+                {pyodideState === 'ready' ? '🟢 Pyodide Ready' :
+                 pyodideState === 'loading' ? '⏳ Loading WASM...' :
+                 pyodideState === 'error' ? '❌ Pyodide Error' : 'Python 3.12'}
+              </span>
             </div>
           )}
         </div>
 
+        {/* Right Pane Body */}
         <div className="flex-1 overflow-hidden relative">
           {rightTab === 'pdf' && (
-            <div className="absolute inset-0 bg-nord-surface/30">
+            <div className="absolute inset-0 bg-nord-bg">
               <PdfViewer pdfUrl={activePdfUrl} />
             </div>
           )}
 
           {rightTab === 'editor' && (
             <div className="absolute inset-0 flex flex-col">
+              {/* Presets Toolbar */}
+              <div className="flex items-center justify-between px-3 py-1.5 bg-nord-surface/80 border-b border-nord-border text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-[0.65rem] font-bold text-nord-polar-3 uppercase tracking-wider">Template:</span>
+                  <select
+                    onChange={(e) => {
+                      const selected = CODE_PRESETS.find(p => p.name === e.target.value);
+                      if (selected) setCode(selected.code);
+                    }}
+                    className="bg-nord-elevated border border-nord-border text-nord-snow-1 text-[0.7rem] rounded px-2 py-0.5 focus:outline-none focus:border-nord-frost-1"
+                  >
+                    {CODE_PRESETS.map(p => (
+                      <option key={p.name} value={p.name}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-[0.62rem] text-nord-polar-3">Ctrl+Enter to Run</span>
+              </div>
+
+              {/* Monaco Code Editor */}
               <div className="flex-1 min-h-0">
                 <Editor
                   height="100%"
@@ -682,41 +922,68 @@ __json.dumps({"output": output, "figures": figures})
                       keybindings: [2048 | 3], // Ctrl+Enter
                       run: () => handleRunCode(),
                     });
-                      }}
-                    />
-                  </div>
-                  {/* Vertical Resizer */}
-                  <div
-                    className={`h-1.5 hover:bg-nord-frost-1 cursor-row-resize shrink-0 z-10 transition-colors ${isResizingOutput ? 'bg-nord-frost-1' : 'bg-nord-border'}`}
-                    onMouseDown={startResizingOutput}
-                  />
-                  <div 
-                    className="border-t border-nord-border bg-nord-bg flex flex-col shrink-0"
-                    style={{ height: `${outputHeight}px` }}
-                  >
-                    <div className="flex justify-between items-center px-3 py-1.5 bg-nord-surface border-b border-nord-border">
+                  }}
+                />
+              </div>
+
+              {/* Horizontal Resizer between Editor and Output */}
+              <div
+                className={`h-1.5 hover:bg-nord-frost-1 cursor-row-resize shrink-0 z-10 transition-colors ${
+                  isResizingOutput ? 'bg-nord-frost-1' : 'bg-nord-border'
+                }`}
+                onMouseDown={startResizingOutput}
+                title="Drag to resize terminal output"
+              />
+
+              {/* Terminal Output */}
+              <div
+                className="border-t border-nord-border bg-nord-bg flex flex-col shrink-0"
+                style={{ height: `${outputHeight}px` }}
+              >
+                <div className="flex justify-between items-center px-3 py-1.5 bg-nord-surface border-b border-nord-border">
                   <div className="flex items-center gap-2">
                     <div className="flex gap-1">
                       <div className="w-2 h-2 rounded-full bg-nord-aurora-red/60" />
                       <div className="w-2 h-2 rounded-full bg-nord-aurora-yellow/60" />
                       <div className="w-2 h-2 rounded-full bg-nord-aurora-green/60" />
                     </div>
-                    <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-nord-polar-3">Output</span>
+                    <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-nord-polar-3">
+                      Output & Plots
+                    </span>
                   </div>
-                  <button
-                    onClick={handleRunCode}
-                    disabled={codeRunning}
-                    className="btn-glow bg-nord-aurora-green/20 hover:bg-nord-aurora-green/30 text-nord-aurora-green px-3 py-1 rounded text-xs font-bold border border-nord-aurora-green/20 transition-all disabled:opacity-50"
-                  >
-                    {codeRunning ? '⏳ Running...' : '▶ Run'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => { setCodeOutput(''); setCodeImages([]); }}
+                      className="text-[0.65rem] font-semibold text-nord-polar-3 hover:text-nord-snow-1 px-2 py-0.5 rounded hover:bg-nord-polar-0/30 transition-colors"
+                      title="Clear terminal output"
+                    >
+                      Clear
+                    </button>
+                    <button
+                      onClick={handleRunCode}
+                      disabled={codeRunning}
+                      className="btn-glow bg-nord-aurora-green/20 hover:bg-nord-aurora-green/30 text-nord-aurora-green px-3 py-1 rounded text-xs font-bold border border-nord-aurora-green/30 transition-all disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      {codeRunning ? '⏳ Running...' : '▶ Run Code'}
+                    </button>
+                  </div>
                 </div>
-                <div className="flex-1 p-3 overflow-auto font-mono text-xs whitespace-pre-wrap text-nord-snow-0/80">
-                  {pyodideLoadingMsg && <div className="text-nord-aurora-yellow mb-2">{pyodideLoadingMsg}</div>}
-                  {codeOutput || <span className="text-nord-polar-3">Press Ctrl+Enter or click ▶ Run to execute code</span>}
+
+                <div className="flex-1 p-3 overflow-auto font-mono text-xs whitespace-pre-wrap text-nord-snow-0/90">
+                  {pyodideLoadingMsg && (
+                    <div className="text-nord-aurora-yellow mb-2 text-xs flex items-center gap-1.5">
+                      <div className="w-3 h-3 border-2 border-nord-aurora-yellow/30 border-t-nord-aurora-yellow rounded-full animate-spin" />
+                      <span>{pyodideLoadingMsg}</span>
+                    </div>
+                  )}
+                  {codeOutput || (
+                    <span className="text-nord-polar-3 italic">
+                      Click ▶ Run Code or press Ctrl+Enter to execute. Graphs and outputs will appear here.
+                    </span>
+                  )}
                   {codeImages.map((img, i) => (
-                    <div key={i} className="mt-3 rounded-lg overflow-hidden border border-nord-border bg-nord-snow-0 p-1">
-                      <img src={`data:image/png;base64,${img}`} alt={`Plot ${i + 1}`} className="max-w-full" />
+                    <div key={i} className="mt-3 rounded-xl overflow-hidden border border-nord-border bg-white p-2 shadow-lg">
+                      <img src={`data:image/png;base64,${img}`} alt={`Plot ${i + 1}`} className="max-w-full mx-auto" />
                     </div>
                   ))}
                 </div>

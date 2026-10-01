@@ -1,10 +1,10 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
-// Configure the PDF worker to load from CDN
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+// Configure the PDF worker to load from CDN with version matching
+pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 interface PdfViewerProps {
   pdfUrl?: string | null;
@@ -15,6 +15,27 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [scale, setScale] = useState<number>(1.0);
   const [pageInput, setPageInput] = useState<string>('1');
+  const [containerWidth, setContainerWidth] = useState<number>(650);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // ResizeObserver for responsive PDF width that adapts to pane resizing
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+
+    const updateWidth = () => {
+      if (el) {
+        // Leave 32px padding for margins/scrollbars
+        setContainerWidth(Math.max(280, el.clientWidth - 40));
+      }
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   function onDocumentLoadSuccess({ numPages }: { numPages: number }) {
     setNumPages(numPages);
@@ -30,7 +51,7 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
 
   const handlePageInput = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      const page = parseInt(pageInput);
+      const page = parseInt(pageInput, 10);
       if (!isNaN(page)) goToPage(page);
     }
   }, [pageInput, goToPage]);
@@ -38,7 +59,6 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
   // Keyboard navigation
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Only handle if no input is focused
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -71,22 +91,24 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
           </div>
           <h2 className="text-lg font-bold text-nord-snow-1 mb-2">Course Materials</h2>
           <p className="text-sm text-nord-polar-3 leading-relaxed">
-            Select a week from the sidebar to view lecture slides, or click a source link from the AI tutor to jump to a specific page.
+            Select a week from the sidebar to view lecture slides, or click the Homework PDF button to study assignments.
           </p>
         </div>
       </div>
     );
   }
 
+  const computedWidth = Math.round(containerWidth * scale);
+
   return (
-    <div className="flex flex-col items-center h-full bg-nord-bg pt-3 w-full">
+    <div className="flex flex-col items-center h-full bg-nord-bg pt-2 w-full">
       {/* Navigation bar */}
-      <div className="mb-3 flex items-center gap-3 glass px-4 py-2 rounded-lg">
+      <div className="mb-2 flex items-center gap-2 glass px-3 py-1.5 rounded-lg flex-wrap justify-center text-xs">
         {/* Previous button */}
         <button
           disabled={pageNumber <= 1}
           onClick={() => goToPage(pageNumber - 1)}
-          className="p-1.5 rounded-md text-nord-frost-1 hover:bg-nord-frost-1/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
+          className="p-1 rounded-md text-nord-frost-1 hover:bg-nord-frost-1/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
           title="Previous page (←)"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,27 +117,27 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
         </button>
 
         {/* Page input */}
-        <div className="flex items-center gap-1.5 text-sm">
+        <div className="flex items-center gap-1">
           <input
             type="text"
             value={pageInput}
             onChange={(e) => setPageInput(e.target.value)}
             onKeyDown={handlePageInput}
             onBlur={() => {
-              const page = parseInt(pageInput);
+              const page = parseInt(pageInput, 10);
               if (!isNaN(page)) goToPage(page);
               else setPageInput(String(pageNumber));
             }}
-            className="w-10 text-center bg-nord-elevated border border-nord-border rounded px-1.5 py-0.5 text-nord-snow-1 font-mono text-xs focus:border-nord-frost-1 focus:outline-none transition-colors"
+            className="w-9 text-center bg-nord-elevated border border-nord-border rounded px-1 py-0.5 text-nord-snow-1 font-mono text-xs focus:border-nord-frost-1 focus:outline-none transition-colors"
           />
-          <span className="text-nord-polar-3 text-xs font-medium">/ {numPages}</span>
+          <span className="text-nord-polar-3 text-xs font-medium">/ {numPages || 1}</span>
         </div>
 
         {/* Next button */}
         <button
           disabled={pageNumber >= numPages}
           onClick={() => goToPage(pageNumber + 1)}
-          className="p-1.5 rounded-md text-nord-frost-1 hover:bg-nord-frost-1/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
+          className="p-1 rounded-md text-nord-frost-1 hover:bg-nord-frost-1/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
           title="Next page (→)"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -124,24 +146,24 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
         </button>
 
         {/* Divider */}
-        <div className="w-px h-5 bg-nord-border" />
+        <div className="w-px h-4 bg-nord-border" />
 
         {/* Zoom controls */}
         <button
-          onClick={() => setScale(s => Math.max(0.5, s - 0.15))}
-          className="p-1.5 rounded-md text-nord-snow-0/60 hover:text-nord-frost-1 hover:bg-nord-frost-1/10 transition-all"
+          onClick={() => setScale(s => Math.max(0.5, +(s - 0.15).toFixed(2)))}
+          className="p-1 rounded-md text-nord-snow-0/70 hover:text-nord-frost-1 hover:bg-nord-frost-1/10 transition-all"
           title="Zoom out"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </button>
-        <span className="text-xs font-mono text-nord-polar-3 w-10 text-center">
+        <span className="text-[0.7rem] font-mono text-nord-polar-3 w-9 text-center">
           {Math.round(scale * 100)}%
         </span>
         <button
-          onClick={() => setScale(s => Math.min(2.0, s + 0.15))}
-          className="p-1.5 rounded-md text-nord-snow-0/60 hover:text-nord-frost-1 hover:bg-nord-frost-1/10 transition-all"
+          onClick={() => setScale(s => Math.min(2.5, +(s + 0.15).toFixed(2)))}
+          className="p-1 rounded-md text-nord-snow-0/70 hover:text-nord-frost-1 hover:bg-nord-frost-1/10 transition-all"
           title="Zoom in"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -150,32 +172,55 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
         </button>
         <button
           onClick={() => setScale(1.0)}
-          className="px-2 py-0.5 rounded text-[0.65rem] font-semibold text-nord-polar-3 hover:text-nord-frost-1 border border-nord-border hover:border-nord-frost-1/30 transition-all"
-          title="Reset zoom"
+          className="px-1.5 py-0.5 rounded text-[0.65rem] font-semibold text-nord-polar-3 hover:text-nord-frost-1 border border-nord-border hover:border-nord-frost-1/30 transition-all"
+          title="Fit to width"
         >
-          Reset
+          Fit Width
         </button>
+
+        {/* Download link */}
+        <div className="w-px h-4 bg-nord-border" />
+        <a
+          href={pdfUrl}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1 text-[0.65rem] font-semibold text-nord-frost-1 hover:text-nord-snow-1 px-1.5 py-0.5 rounded hover:bg-nord-frost-1/10 transition-colors"
+          title="Download PDF"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          PDF
+        </a>
       </div>
 
-      {/* PDF content */}
-      <div className="flex-1 overflow-auto w-full flex justify-center pb-8">
+      {/* PDF content container */}
+      <div 
+        ref={containerRef}
+        className="flex-1 overflow-auto w-full flex justify-center pb-8 px-2"
+      >
         <Document
           file={pdfUrl}
           onLoadSuccess={onDocumentLoadSuccess}
           loading={
             <div className="mt-16 flex flex-col items-center gap-3">
               <div className="w-8 h-8 border-2 border-nord-frost-1/30 border-t-nord-frost-1 rounded-full animate-spin" />
-              <span className="text-sm text-nord-polar-3">Loading PDF...</span>
+              <span className="text-xs text-nord-polar-3">Loading PDF document...</span>
             </div>
           }
-          className="shadow-2xl"
+          error={
+            <div className="mt-12 text-center p-4 bg-nord-aurora-red/10 border border-nord-aurora-red/20 rounded-xl text-xs text-nord-aurora-red max-w-sm">
+              Failed to load PDF file. Check that the PDF exists in static storage.
+            </div>
+          }
+          className="shadow-2xl flex flex-col items-center"
         >
           <Page
             pageNumber={pageNumber}
             renderTextLayer={true}
             renderAnnotationLayer={true}
-            scale={scale}
-            width={780}
+            width={computedWidth}
           />
         </Document>
       </div>

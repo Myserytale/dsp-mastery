@@ -202,8 +202,8 @@ function QuizCard({ rawCode }: { rawCode: string }) {
 
 export default function MarkdownRenderer({ content, onCopyToIDE }: MarkdownRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [tooltip, setTooltip] = useState<{ content: ReactNode; x: number; y: number; visible: boolean }>({
-    content: null, x: 0, y: 0, visible: false
+  const [tooltip, setTooltip] = useState<{ content: ReactNode; x: number; y: number; visible: boolean; below?: boolean }>({
+    content: null, x: 0, y: 0, visible: false, below: false
   });
 
   useEffect(() => {
@@ -213,11 +213,15 @@ export default function MarkdownRenderer({ content, onCopyToIDE }: MarkdownRende
     const handleEnter = (e: Event, content: ReactNode) => {
       const target = e.currentTarget as HTMLElement;
       const rect = target.getBoundingClientRect();
+      const clampedX = Math.max(160, Math.min(window.innerWidth - 160, rect.left + rect.width / 2));
+      const isNearTop = rect.top < 80;
+      const targetY = isNearTop ? rect.bottom + 8 : rect.top - 10;
       setTooltip({
         content,
-        x: rect.left + rect.width / 2,
-        y: rect.top - 10,
-        visible: true
+        x: clampedX,
+        y: targetY,
+        visible: true,
+        below: isNearTop,
       });
     };
 
@@ -299,11 +303,12 @@ export default function MarkdownRenderer({ content, onCopyToIDE }: MarkdownRende
     <div className="markdown-body relative" ref={containerRef}>
       {tooltip.visible && tooltip.content && (
         <div 
-          className="fixed z-50 px-3 py-2 text-[0.75rem] max-w-sm leading-tight bg-nord-polar-1 text-nord-snow-1 rounded shadow-xl border border-nord-border pointer-events-none transform -translate-x-1/2 -translate-y-full transition-opacity"
+          className={`fixed z-50 px-3.5 py-2.5 text-xs max-w-sm leading-relaxed bg-nord-elevated text-nord-snow-1 rounded-xl shadow-2xl border border-nord-frost-1/30 pointer-events-none transform -translate-x-1/2 transition-opacity duration-150 ${
+            tooltip.below ? 'translate-y-0' : '-translate-y-full'
+          }`}
           style={{ left: tooltip.x, top: tooltip.y }}
         >
           {tooltip.content}
-          <div className="absolute left-1/2 bottom-0 transform -translate-x-1/2 translate-y-full border-4 border-transparent border-t-nord-border"></div>
         </div>
       )}
       <ReactMarkdown

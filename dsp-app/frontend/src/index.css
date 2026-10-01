@@ -251,26 +251,26 @@ html, body, #root {
 /* ─── KaTeX overrides for dark theme ─── */
 .markdown-body .katex { 
   color: #ebcb8b !important; 
-  font-size: 1.55em !important;
-  text-shadow: 0 0 5px rgba(235, 203, 139, 0.15) !important;
+  font-size: 1.15em !important;
+  text-shadow: 0 0 4px rgba(235, 203, 139, 0.12) !important;
   font-weight: 500 !important;
 }
 
 .markdown-body .katex-display {
-  margin: 2em 0 !important;
-  padding: 2em !important;
+  margin: 1.4em 0 !important;
+  padding: 1.25em 1.5em !important;
   background: rgba(15, 18, 22, 0.85) !important;
-  border-radius: 12px !important;
-  border: 1px solid rgba(235, 203, 139, 0.4) !important;
-  border-left: 6px solid #ebcb8b !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(235, 203, 139, 0.1) !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(136, 192, 208, 0.2) !important;
+  border-left: 4px solid #88c0d0 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 15px rgba(136, 192, 208, 0.05) !important;
   overflow-x: auto !important;
 }
 
 .markdown-body .katex-display > .katex {
   color: #eceff4 !important;
-  font-size: 2.1em !important;
-  text-shadow: 0 0 12px rgba(235, 203, 139, 0.3) !important;
+  font-size: 1.35em !important;
+  text-shadow: 0 0 8px rgba(235, 203, 139, 0.2) !important;
 }
 
 /* ─── Code block copy button ─── */
