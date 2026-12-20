@@ -49,7 +49,11 @@ plt.show()
 - **Chirp**: A signal whose frequency increases over time (great for testing filters).
 
 \`\`\`python
+import numpy as np
 from scipy.signal import chirp
+
+fs = 1000
+t = np.arange(0, 1.0, 1 / fs)
 
 # Unit impulse
 impulse = np.zeros(len(t))
@@ -60,6 +64,7 @@ noise = np.random.normal(0, 1, len(t))
 
 # Swept-frequency cosine (Chirp) from 1Hz to 100Hz over 1 second
 sweep = chirp(t, f0=1, f1=100, t1=1, method='linear')
+print(f"Generated impulse, noise, and chirp ({len(t)} samples at {fs} Hz)")
 \`\`\`
 `
       },
@@ -71,6 +76,8 @@ sweep = chirp(t, f0=1, f1=100, t1=1, method='linear')
 Use \`np.convolve\` to compute the convolution of two sequences. 
 
 \`\`\`python
+import numpy as np
+
 # Let's say we have a simple 3-point moving average filter
 h = np.array([1/3, 1/3, 1/3])
 
@@ -84,7 +91,8 @@ y_full = np.convolve(x, h, mode='full')
 y_same = np.convolve(x, h, mode='same')
 
 print("Input length:", len(x))
-print("Output length (full):", len(y_full)) 
+print("Output length (full):", len(y_full))
+print("y_full =", np.round(y_full, 3))
 \`\`\`
 `
       },
@@ -96,6 +104,13 @@ print("Output length (full):", len(y_full))
 A bare \`np.fft.fft\` gives you complex numbers and the frequencies aren't ordered intuitively. You *must* use \`np.fft.fftfreq\` to get the X-axis and \`np.fft.fftshift\` to center zero frequency (DC) in the middle.
 
 \`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
+
+fs = 1000
+t = np.arange(0, 1.0, 1 / fs)
+x = np.sin(2 * np.pi * 50 * t)
+
 # 1. Compute the FFT
 X = np.fft.fft(x)
 
@@ -128,6 +143,9 @@ If your signal doesn't perfectly fit into the FFT window (which is almost always
 We fix this by multiplying the time-domain signal by a **Window Function** before taking the FFT.
 
 \`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
+
 # Generate a signal that doesn't fit perfectly into the FFT window length
 t_leak = np.arange(0, 1.0, 1/1000)
 x_leak = np.sin(2 * np.pi * 50.5 * t_leak) # 50.5 Hz doesn't complete a full cycle exactly
@@ -163,7 +181,13 @@ plt.show()
 \`scipy.signal.firwin\` is the go-to function for designing FIR filters. Note that \`firwin\` expects the cutoff frequency relative to the Nyquist frequency ($f_s / 2$).
 
 \`\`\`python
+import numpy as np
 from scipy.signal import firwin, lfilter
+
+fs = 1000
+t = np.arange(0, 1.0, 1 / fs)
+x = np.sin(2 * np.pi * 50 * t)
+noise = np.random.normal(0, 0.5, len(t))
 
 # Design a 101-tap Lowpass FIR filter with a 150 Hz cutoff
 num_taps = 101
@@ -174,6 +198,7 @@ b = firwin(num_taps, cutoff_hz / nyquist, pass_zero='lowpass')
 a = [1.0] # FIR filters always have a = [1.0]
 
 filtered_x = lfilter(b, a, x + noise)
+print(f"Filtered {len(filtered_x)} samples with {num_taps}-tap FIR lowpass")
 \`\`\`
 
 ### 📌 Problem 7: Comparing IIR Filter Topologies
@@ -184,6 +209,8 @@ Butterworth isn't the only option! Different IIR designs trade off passband ripp
 - **Elliptic (\`ellip\`)**: Steepest transition possible, but ripple in BOTH passband and stopband.
 
 \`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
 from scipy.signal import butter, cheby1, ellip, freqz
 
 order = 4
@@ -223,6 +250,8 @@ plt.show()
 **Interpolation** increases the sampling rate. You insert zeros between samples and then low-pass filter to remove spectral imaging.
 
 \`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
 from scipy.signal import decimate, resample
 
 # Let's say we have a signal sampled at 48 kHz
@@ -251,6 +280,7 @@ To process real audio, use \`scipy.io.wavfile\`.
 
 \`\`\`python
 import io
+import numpy as np
 from scipy.io import wavfile
 
 # Creating a mock WAV file in memory (for this example to run)
@@ -282,6 +312,8 @@ print(f"Loaded audio: {len(audio_data)} samples at {fs_audio} Hz")
 ### 📌 Problem 10: Finding Poles and Zeros
 The transfer function is defined by numerator coefficients (\`b\`) and denominator coefficients (\`a\`). The roots of \`b\` are the zeros, and the roots of \`a\` are the poles.
 \`\`\`python
+import numpy as np
+
 # For an IIR filter: H(z) = (1 + 2z^-1 + z^-2) / (1 - 0.5z^-1 + 0.8z^-2)
 b_sys = [1.0, 2.0, 1.0]
 a_sys = [1.0, -0.5, 0.8]
@@ -298,7 +330,13 @@ print(f"Is the system stable? {is_stable}")
 ### 📌 Problem 11: The Spectrogram (STFT)
 When frequencies change over time (like a chirp or human speech), a standard FFT isn't enough. We use the Short-Time Fourier Transform (STFT) to compute a spectrogram.
 \`\`\`python
-from scipy.signal import spectrogram
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import chirp, spectrogram
+
+fs = 1000
+t = np.arange(0, 1.0, 1 / fs)
+sweep = chirp(t, f0=1, f1=200, t1=1, method='linear')
 
 # Compute the spectrogram of a chirp signal
 f_spec, t_spec, Sxx = spectrogram(sweep, fs, nperseg=256)
@@ -467,7 +505,7 @@ plt.show()
 ### 📌 Scenario 3: Amplitude Modulation (AM)
 **Prompt:** A classic communication systems problem. You need to modulate a low-frequency message signal onto a high-frequency carrier.
 1. Generate a 5 Hz message signal and a 100 Hz carrier signal, sampled at 1000 Hz.
-2. Modulate them using standard AM equation: $y(t) = [1 + m \cdot x(t)] \cdot c(t)$, where $m = 0.8$.
+2. Modulate them using standard AM equation: $y(t) = [1 + m \\cdot x(t)] \\cdot c(t)$, where $m = 0.8$.
 3. Compute and plot the spectrum to verify the carrier and sidebands.
 
 #### Implementation

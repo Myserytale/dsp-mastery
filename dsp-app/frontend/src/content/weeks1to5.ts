@@ -460,29 +460,39 @@ plt.show()
 ### Step 5: Generating Discrete Signals (Impulse and Step)
 For discrete-time signals $x[n]$, we represent time on the x-axis and amplitude on the y-axis. The \`stem\` plot is perfect for this.
 \`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
+
 N = 10
-# Generating a Unit Impulse \\delta[n]
-impulse = np.zeros(N)
-impulse[0] = 1
-
 # Generating a time axis from -N/2 to N/2 - 1
-n = np.arange(N) - N//2
+n = np.arange(N) - N // 2
 
-# Generating a Unit Step u[n]
+# Generating a Unit Impulse delta[n] (1 at n = 0)
+impulse = np.zeros(N)
+impulse[N // 2] = 1
+
+# Generating a Unit Step u[n] (1 for n >= 0)
 step = np.zeros(N)
-step[N//2:] = 1
+step[N // 2:] = 1
 
-plt.stem(n, impulse[n])  # Plots the impulse
-plt.stem(n, step[n])     # Plots the step
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3.5))
+ax1.stem(n, impulse)
+ax1.set_title("Unit Impulse $\\\\delta[n]$")
+ax1.grid(True)
+
+ax2.stem(n, step)
+ax2.set_title("Unit Step $u[n]$")
+ax2.grid(True)
+plt.tight_layout()
+plt.show()
 \`\`\`
 
 **Explanation:**
 - \`np.zeros(N)\` initializes an array of N zeros.
-- Setting \`impulse[0] = 1\` creates the Kronecker delta $\\delta[n]$.
+- Setting \`impulse[N // 2] = 1\` places the Kronecker delta $\\delta[n]$ at index $n = 0$.
+- Setting \`step[N // 2:] = 1\` defines the unit step $u[n] = 1$ for $n \\geq 0$.
 - \`plt.stem\` plots vertical lines with markers at the top, accurately representing the discrete nature of digital signals.
 - \`np.roll(array, shift)\` circularly shifts the array, useful for delaying signals.
-\`\`\`
-
 `,
     keyFormulas: `## Week 1 Key Formulas
 
@@ -490,8 +500,8 @@ plt.stem(n, step[n])     # Plots the step
 |---------|-------------|
 | $E = \\sum_{n=-\\infty}^{\\infty} \\|x[n]\\|^2$ | Signal energy |
 | $P = \\lim_{N \\to \\infty} \\frac{1}{2N+1} \\sum_{n=-N}^{N} \\|x[n]\\|^2$ | Signal power |
-| $\\delta[n] = \\begin{cases} 1 & n=0 \\ 0 & \\text{otherwise} \\end{cases}$ | Unit impulse |
-| $u[n] = \\begin{cases} 1 & n \\geq 0 \\ 0 & n < 0 \\end{cases}$ | Unit step |
+| $\\delta[n] = \\begin{cases} 1 & n=0 \\\\ 0 & \\text{otherwise} \\end{cases}$ | Unit impulse |
+| $u[n] = \\begin{cases} 1 & n \\geq 0 \\\\ 0 & n < 0 \\end{cases}$ | Unit step |
 | $T\\{ax_1 + bx_2\\} = aT\\{x_1\\} + bT\\{x_2\\}$ | Linearity test |`,
   },
 
@@ -1195,20 +1205,23 @@ plt.show()
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 4: Discrete-Time Fourier Transform
+  // WEEK 4: FT Symmetries, Sampling & Aliasing
   // ═══════════════════════════════════════════════════
   {
     id: 4,
-    title: 'Discrete-Time Fourier Transform',
-    bigPicture: `## The Frequency View for Discrete Signals
+    title: 'FT Symmetries, Sampling & Aliasing',
+    bigPicture: `## From Continuous Spectra to Digital Samples
 
-Week 3 gave us the Fourier Transform for continuous signals. But in DSP, we work with **discrete** signals $x[n]$. The **DTFT** is the frequency analysis tool specifically designed for discrete-time signals.
+Week 3 introduced the continuous-time Fourier Transform. This week uncovers two foundational bridges into Digital Signal Processing:
 
-$$X(e^{j\\omega}) = \\sum_{n=-\\infty}^{\\infty} x[n] \\, e^{-j\\omega n}$$
+1. **Fourier Symmetries & Convolution**: Exploiting real, even, and odd signal symmetries (Hermitian symmetry, Cosine/Sine transforms) and turning time-domain convolution into simple frequency-domain multiplication.
+2. **Sampling & Aliasing**: Multiplying a continuous signal $x(t)$ by a Dirac comb $\\text{III}_T(t)$ replicates its spectrum every $f_s = 1/T$ Hz:
 
-The DTFT output is a **continuous function of frequency** $\\omega$ (even though the input is discrete). It's also **periodic with period** $2\\pi$ — this periodicity is a direct consequence of sampling.
+$$X_s(f) = \\frac{1}{T_s} \\sum_{k=-\\infty}^{\\infty} X(f - k f_s)$$
 
-> **Connection**: When you evaluate the Z-transform (Week 5) on the unit circle ($z = e^{j\\omega}$), you get the DTFT.`,
+If the sampling rate obeys the **Nyquist-Shannon Sampling Theorem** ($f_s > 2 f_{\\max}$), the spectral copies stay separated. Sample too slowly, and high frequencies fold into lower frequencies as irreversible **aliasing**.
+
+> **Connection**: Week 5 builds directly on this spectral replication to reconstruct $x(t)$ via ideal low-pass sinc interpolation and introduces the Discrete Fourier Transform (DFT).`,
 
     concepts: [
       {
@@ -1528,21 +1541,29 @@ plt.show()
 `,
     keyFormulas: `## Week 4 Key Formulas
 
-No specific formulas are listed.`
+| Formula | Description |
+|---------|-------------|
+| $X(-f) = X^*(f)$ | Hermitian symmetry for real $x(t)$ |
+| $(f * g)(t) \\leftrightarrow F(f) \\cdot G(f)$ | Continuous convolution theorem |
+| $x_s(t) = x(t) \\sum_{n=-\\infty}^{\\infty} \\delta(t - nT_s)$ | Ideal sampling via Dirac comb |
+| $X_s(f) = \\frac{1}{T_s} \\sum_{k=-\\infty}^{\\infty} X(f - k f_s)$ | Periodic spectral replication |
+| $f_s > 2 f_{\\max}$ | Nyquist-Shannon sampling theorem |
+| $f_{\\text{alias}} = \\|f - k f_s\\|$ | Aliased frequency ($k \\in \\mathbb{Z}$) |`
   },
   // ══════════════════════
   {
     id: 5,
-    title: 'Z-Transform',
-    bigPicture: `## The General Tool for Discrete Systems
+    title: 'Reconstruction & Discrete Fourier Transform',
+    bigPicture: `## Closing the Loop: Reconstruction & the DFT
 
-The DTFT evaluates signals on the **unit circle** ($|z|=1$). The **Z-transform** generalizes this to the entire complex plane:
+Now that we can sample continuous signals without aliasing (Week 4), two practical questions remain:
 
-$$X(z) = \\sum_{n=-\\infty}^{\\infty} x[n] \\, z^{-n}$$
+1. **How do we reconstruct the continuous waveform from its discrete samples?** Applying an ideal low-pass filter $\\text{rect}(f / f_s)$ in frequency becomes **Whittaker-Shannon sinc interpolation** in time, while an analog **anti-aliasing filter** prevents fold-over before sampling.
+2. **How do we compute a Fourier transform on a digital computer?** Sampling both time and frequency yields the **Discrete Fourier Transform (DFT)**:
 
-When you set $z = e^{j\\omega}$, you get back the DTFT. But the Z-transform is more powerful — it lets us analyze **stability** (are all poles inside the unit circle?) and design **transfer functions** $H(z)$.
+$$X[k] = \\sum_{n=0}^{N-1} x[n] \\, e^{-j 2\\pi k n / N}, \\quad k = 0, 1, \\ldots, N-1$$
 
-> **Connection**: The Z-transform is to discrete systems what the Laplace transform is to continuous systems. It converts difference equations into algebraic equations.`,
+> **Connection**: The DFT is computable directly as an $N \\times N$ matrix multiply ($O(N^2)$). Next week (Week 6), we accelerate it to $O(N \\log_2 N)$ using the Fast Fourier Transform (FFT).`,
 
     concepts: [
       {
@@ -1879,10 +1900,10 @@ explanation: Multiplying a signal by a rectangular window (i.e., observing only 
 
 | Formula | Description |
 |---------|-------------|
-| $X(z) = \\sum_{n=-\\infty}^{\\infty} x[n] z^{-n}$ | Z-Transform |
-| $a^n u[n] \\leftrightarrow \\frac{1}{1-az^{-1}}, \\|z\\|>\\|a\\|$ | Key Z-transform pair |
-| $H(z) = \\frac{Y(z)}{X(z)} = \\frac{B(z)}{A(z)}$ | Transfer function |
-| Stable iff all poles $\\|p_i\\| < 1$ | Stability condition |
-| $z = e^{j\\omega}$ gives DTFT | Z-transform on unit circle |`,
+| $x(t) = \\sum_{n=-\\infty}^{\\infty} x[n] \\, \\text{sinc}\\left(\\frac{t - nT_s}{T_s}\\right)$ | Whittaker-Shannon reconstruction |
+| $X(f) = \\hat{X}(f) \\cdot \\text{rect}(f / f_s)$ | Ideal low-pass reconstruction filter |
+| $X[k] = \\sum_{n=0}^{N-1} x[n] \\, e^{-j2\\pi kn/N}$ | Discrete Fourier Transform (DFT) |
+| $x[n] = \\frac{1}{N} \\sum_{k=0}^{N-1} X[k] \\, e^{j2\\pi kn/N}$ | Inverse DFT (IDFT) |
+| $\\Delta f = f_s / N$ | DFT frequency bin spacing |`,
   },
 ];

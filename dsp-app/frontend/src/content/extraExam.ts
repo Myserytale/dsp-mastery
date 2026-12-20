@@ -4,7 +4,16 @@ export const extraExam: WeekContent[] = [
   {
     id: 16,
     title: 'Extra Exam Solutions',
-    bigPicture: '',
+    bigPicture: `## Extra Exam Solutions — Complete Practice Set
+
+This module works through a full supplementary DSP exam covering theory, analytical derivations, and runnable Python implementations:
+
+- **Section 1 — Theoretical Questions (9 questions)** *(in Homework tab)*: Sampling frequency/period/rate, continuous & discrete convolution, FIR systems, Z-transform, FFT $O(N \\log_2 N)$ complexity, Bode plots, impulse invariance, window-method FIR design, and MRA scaling vs. wavelet filter banks.
+- **Section 2 — Analytical Problems (3 problems)** *(in Homework tab)*: Five-property analysis of $y[n] = |x[n]|$, impulse sequence & delayed Z-transform $G(z) = z^{-2}X(z)$, and continuous transfer function $H(s) = \\frac{s+1}{s^2+2s+2}$ (impulse response, step/exponential response, pole-zero plot, gain/phase at $\\omega = 0, 1, 2, \\infty$, and $T = 1$ Bilinear Transform difference equation).
+- **Section 3 — Programming Tasks (3 tasks)** *(in Lab Code tab)*: Bandlimited symmetric spectrum & Nyquist sinc reconstruction, non-stationary 50/100 Hz spectrogram/CWT/bandpass isolation, and analytical vs. SciPy Bilinear Transform with pre-warping at $f_c = 1\\text{ kHz}$, $f_s = 8\\text{ kHz}$.
+
+> [!TIP]
+> Use the cards below (or the **Homework** and **Lab Code** tabs above) to jump straight into the derivations or launch any Python task directly in the browser IDE.`,
     concepts: [],
     homeworkGuide: `
 # Extra Exam Solutions
@@ -352,6 +361,17 @@ plt.grid(True)
 plt.show()
 \`\`\`
 `,
-    keyFormulas: ''
+    keyFormulas: `## Extra Exam Quick-Reference Formulas
+
+| Formula | Used In |
+|---------|---------|
+| $T_s = 1 / f_s$ | Theoretical Q1 |
+| $(f * g)[n] = \\sum_{k=-\\infty}^{\\infty} f[k]g[n-k]$ | Theoretical Q2 |
+| $y[n] = \\sum_{k=0}^{M} b_k x[n-k]$ | Theoretical Q3 (FIR) |
+| $X(z) = \\sum_{n=-\\infty}^{\\infty} x[n]z^{-n}, \\quad \\mathcal{Z}\\{\\delta[n-k]\\} = z^{-k}$ | Theoretical Q4 & Problem Q2 |
+| $\\mathcal{L}^{-1}\\left\\{\\frac{s+a}{(s+a)^2 + \\omega^2}\\right\\} = e^{-at}\\cos(\\omega t)u(t)$ | Problem Q3(a) |
+| $\\mathcal{L}^{-1}\\left\\{\\frac{\\omega}{(s+a)^2 + \\omega^2}\\right\\} = e^{-at}\\sin(\\omega t)u(t)$ | Problem Q3(b) |
+| $s = \\frac{2}{T}\\frac{1-z^{-1}}{1+z^{-1}}$ | Problem Q3(d) & Task 3 |
+| $\\Omega_{\\text{pre}} = \\frac{2}{T}\\tan\\left(\\frac{\\Omega_c T}{2}\\right)$ | Task 3(c) Pre-warping |`
   }
 ];

@@ -2,18 +2,20 @@ import type { WeekContent } from './weeks1to5';
 
 export const weeks6to9: WeekContent[] = [
   // ═══════════════════════════════════════════════════
-  // WEEK 6: Sampling & Reconstruction
+  // WEEK 6: Fast Fourier Transform & Windowing
   // ═══════════════════════════════════════════════════
   {
     id: 6,
-    title: 'Sampling & Reconstruction',
-    bigPicture: `## Bridging Continuous and Discrete
+    title: 'Fast Fourier Transform & Windowing',
+    bigPicture: `## From $O(N^2)$ to $O(N \\log_2 N)$ and Real-World Spectra
 
-This is arguably the most important week conceptually — it answers the question: **when can we perfectly recover a continuous signal from its samples?**
+Computing the DFT directly (Week 5) takes $N^2$ complex multiplications — far too slow for large audio, radar, or EEG streams. The **Cooley-Tukey Radix-2 FFT** recursively splits the sequence into even and odd samples to compute the exact same DFT in $O(N \\log_2 N)$ operations:
 
-The answer is the **Nyquist-Shannon Sampling Theorem**: if you sample at rate $f_s \\geq 2 f_{\\max}$, you can perfectly reconstruct. Sample too slowly, and frequencies **alias** — they disguise themselves as lower frequencies, and there's no way to undo it.
+$$X[k] = E[k] + W_N^k O[k], \\qquad X[k + N/2] = E[k] - W_N^k O[k]$$
 
-> **Connection to previous weeks**: The Z-transform (Week 5) assumes we already have a discrete signal. This week explains HOW we got that discrete signal from the real world, and what can go wrong.`,
+Beyond speed, this week tackles the practical realities of finite-length spectral analysis: **zero padding** (interpolating frequency bins without increasing true resolution), **fast FFT convolution**, **deconvolution**, **spectral leakage**, **scalloping loss**, and **taper windows** (Hann, Hamming, Blackman).
+
+> **Connection**: Mastering FFT windowing and leakage prepares you directly for statistical Power Spectral Density estimation (Welch's method) in Week 7.`,
 
     concepts: [
       {
@@ -480,27 +482,30 @@ explanation: The Fourier transform of a rectangular function in frequency (an id
 
 | Formula | Description |
 |---------|-------------|
-| $f_s \\geq 2 f_{\\max}$ | Nyquist sampling theorem |
-| $f_{\\text{alias}} = \\|f - k \\cdot f_s\\|$ | Aliased frequency |
-| $x(t) = \\sum_n x[n] \\cdot \\text{sinc}\\left(\\frac{t-nT_s}{T_s}\\right)$ | Sinc interpolation |
-| $f_s/2$ | Nyquist frequency (max representable) |`,
+| $W_N^k = e^{-j2\\pi k / N}$ | FFT twiddle factor |
+| $X[k] = E[k] + W_N^k O[k]$ | Radix-2 butterfly (lower half) |
+| $X[k + N/2] = E[k] - W_N^k O[k]$ | Radix-2 butterfly (upper half) |
+| $O(N \\log_2 N)$ vs $O(N^2)$ | FFT vs direct DFT complexity |
+| Zero-pad to $L \\ge N_x + N_h - 1$ | Linear convolution via FFT |
+| $w_{\\text{Hann}}[n] = 0.5\\left(1 - \\cos\\frac{2\\pi n}{N-1}\\right)$ | Hann taper window |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 7: Discrete Fourier Transform (DFT)
+  // WEEK 7: Spectral Estimation & Laplace Transform
   // ═══════════════════════════════════════════════════
   {
     id: 7,
-    title: 'Discrete Fourier Transform (DFT)',
-    bigPicture: `## The Computable Fourier Transform
+    title: 'Spectral Estimation & Laplace Transform',
+    bigPicture: `## Measuring Power in Noisy Signals & Entering the $s$-Domain
 
-The DTFT (Week 4) gives a **continuous** spectrum — great for theory but impossible to compute exactly on a computer. The **DFT** samples the DTFT at $N$ equally-spaced frequencies, giving us something we can actually compute:
+When signals are corrupted by noise, a single raw FFT periodogram is noisy and inconsistent — taking more samples does not reduce its variance. This week introduces statistically robust **Power Spectral Density (PSD)** estimators alongside our bridge to continuous-time system theory:
 
-$$X[k] = \\sum_{n=0}^{N-1} x[n] \\, e^{-j 2\\pi kn/N}, \\quad k = 0, 1, \\ldots, N-1$$
+1. **Periodogram, Bartlett & Welch Methods**: Splitting a long signal into overlapping windowed segments and averaging their periodograms trades frequency resolution for dramatically lower variance.
+2. **The Laplace Transform**: Generalizing the Fourier Transform with a complex variable $s = \\sigma + j\\omega$:
 
-The DFT takes $N$ time samples in, $N$ frequency samples out. It's the foundation of all practical spectral analysis.
+$$X(s) = \\mathcal{L}\\{x(t)\\} = \\int_{0}^{\\infty} x(t) \\, e^{-st} \\, dt$$
 
-> **Key insight**: The DFT implicitly treats the signal as **periodic** with period $N$. This has consequences — convolution via DFT is **circular**, not linear!`,
+> **Connection**: The Laplace transform converts differential equations into algebraic ratios of polynomials, unlocking pole-zero analysis and Bode plots in Week 8.`,
 
     concepts: [
       {
@@ -1432,27 +1437,30 @@ P_time, P_freq_sum
 
 | Formula | Description |
 |---------|-------------|
-| $X[k] = \\sum_{n=0}^{N-1} x[n] e^{-j2\\pi kn/N}$ | DFT |
-| $x[n] = \\frac{1}{N} \\sum_{k=0}^{N-1} X[k] e^{j2\\pi kn/N}$ | Inverse DFT |
-| $\\Delta f = f_s / N$ | Frequency resolution |
-| Zero-pad to $N + M - 1$ for linear conv via DFT | Circular → Linear |`,
+| $\\sum_{n=0}^{N-1} |x[n]|^2 = \\frac{1}{N} \\sum_{k=0}^{N-1} |X[k]|^2$ | Discrete Parseval's theorem |
+| $P_x(f_k) = \\frac{1}{N} |X[k]|^2$ | Raw periodogram |
+| $\\hat{S}_W(f) = \\frac{1}{K} \\sum_{m=1}^{K} \\frac{1}{f_s U} |X_m(f)|^2$ | Welch PSD ($U = \\sum w[n]^2$) |
+| $X(s) = \\int_0^{\\infty} x(t) e^{-st} \\, dt$ | Unilateral Laplace transform |
+| $(x * h)(t) \\leftrightarrow X(s) H(s)$ | Laplace convolution theorem |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 8: Fast Fourier Transform (FFT)
+  // WEEK 8: Laplace Poles, Bode Plots & Z-Transform
   // ═══════════════════════════════════════════════════
   {
     id: 8,
-    title: 'Fast Fourier Transform (FFT)',
-    bigPicture: `## From O(N²) to O(N log N)
+    title: 'Laplace Poles, Bode Plots & Z-Transform',
+    bigPicture: `## Poles, Frequency Response & Bridging to Discrete Systems
 
-The DFT formula requires $N^2$ multiplications. For $N = 10^6$ (a 1-second audio clip at CD quality), that's $10^{12}$ operations — impractical.
+Week 7 introduced the Laplace transform. Now we learn how the **poles and zeros** of a continuous transfer function $H(s) = B(s)/A(s)$ completely govern system dynamics:
 
-The **FFT** computes the exact same DFT but in $O(N \\log N)$ operations. For our million-sample signal: $10^6 \\times 20 = 2 \\times 10^7$ — that's **50,000× faster**.
+1. **Time-Domain Behavior & Stability**: Poles with $\\text{Re}(p_i) < 0$ decay exponentially (stable), imaginary parts cause oscillations, and $\\text{Re}(p_i) > 0$ grows unbounded (unstable).
+2. **Bode Plots**: Evaluating $H(j\\omega)$ along the imaginary axis gives magnitude gain $20\\log_{10}|H(j\\omega)|$ (in dB) and phase shift $\\angle H(j\\omega)$.
+3. **The Z-Transform**: The discrete-time counterpart to Laplace:
 
-The FFT isn't a different transform — it's a clever **algorithm** for computing the DFT efficiently by exploiting symmetry and periodicity of the twiddle factors.
+$$X(z) = \\sum_{n=-\\infty}^{\\infty} x[n] \\, z^{-n}$$
 
-> **Historical note**: The Cooley-Tukey FFT (1965) is often cited as one of the most important algorithms of the 20th century. It made real-time spectral analysis practical.`,
+> **Connection**: Setting $z = e^{sT}$ maps the continuous $s$-plane directly into the discrete $z$-plane, which we explore in full detail in Week 9.`,
 
     concepts: [
       {
@@ -2113,64 +2121,79 @@ explanation: For N = 8 = 2³, the radix-2 FFT requires log₂(8) = 3 stages. Eac
 `,
     labWalkthrough: `## 🔬 Lab 08 Walkthrough
 
-This lab walks through practical implementations of the concepts covered in this week's homework. The following code demonstrates step-by-step applications.
+This lab computes and verifies the **Bode magnitude and phase plots** for the continuous-time transfer function $H(s) = \\frac{s+1}{s+2}$ using \`scipy.signal.bode\`.
 
-### Step 1: Bode Plot Implementation
+### Step 1: Bode Magnitude & Phase Verification
 
 \`\`\`python
-from pylab import *
+import numpy as np
+import matplotlib.pyplot as plt
 from scipy import signal
 
-# Define Transfer Function: H(s) = (s+1)/(s+2)
+# Define Transfer Function: H(s) = (s + 1) / (s + 2)
 num, den = [1, 1], [1, 2]
 
-# Compute empirical Bode plot
+# Compute numerical Bode plot
 w, gain, phase = signal.bode((num, den))
 
-# Define theoretical functions
+# Analytical gain (dB) and phase (degrees)
 def gain_theory(w):
-    return 20*log10(sqrt(w**2 + 1)/sqrt(w**2+4))
-    
-def phase_theory(w):
-    return (arctan(w) - arctan(w/2))*180/pi
+    return 20 * np.log10(np.sqrt(w**2 + 1) / np.sqrt(w**2 + 4))
 
-# Plotting the results
-plot(w, gain, linewidth=7, alpha=0.5, label='gain numeric') 
-plot(w, gain_theory(w), 'k-', label='gain theory')
-plot([0], [gain_theory(0)], 'ro', [2], [gain_theory(2)], 'go')
-grid()
-legend()
+def phase_theory(w):
+    return (np.arctan(w) - np.arctan(w / 2)) * 180 / np.pi
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
+
+ax1.semilogx(w, gain, linewidth=6, alpha=0.45, label='Numeric (scipy.signal.bode)')
+ax1.semilogx(w, gain_theory(w), 'k--', linewidth=1.5, label='Analytical Theory')
+ax1.set_title('Bode Plot of $H(s) = (s+1)/(s+2)$')
+ax1.set_ylabel('Magnitude (dB)')
+ax1.grid(True, which='both', alpha=0.35)
+ax1.legend()
+
+ax2.semilogx(w, phase, linewidth=6, alpha=0.45, label='Numeric Phase')
+ax2.semilogx(w, phase_theory(w), 'k--', linewidth=1.5, label='Analytical Phase')
+ax2.set_xlabel('Angular Frequency $\\\\omega$ (rad/s)')
+ax2.set_ylabel('Phase (degrees)')
+ax2.grid(True, which='both', alpha=0.35)
+ax2.legend()
+
+plt.tight_layout()
+plt.show()
 \`\`\`
 
-*Explanation*: This code constructs a continuous-time transfer function $H(s)$ and utilizes \`scipy.signal.bode\` to compute its frequency response. We overlay the theoretical calculations of magnitude and phase to verify the empirical result.
+*Explanation*: Evaluating $H(j\\omega) = \\frac{1 + j\\omega}{2 + j\\omega}$ gives magnitude $\\frac{\\sqrt{\\omega^2 + 1}}{\\sqrt{\\omega^2 + 4}}$ (transitioning from $-6\\text{ dB}$ at DC to $0\\text{ dB}$ as $\\omega \\to \\infty$) and positive lead phase $\\arctan(\\omega) - \\arctan(\\omega/2)$, matching \`scipy.signal.bode\` exactly.
 `,
 
     keyFormulas: `## Week 8 Key Formulas
 
 | Formula | Description |
 |---------|-------------|
-| $X[k] = G[k] + W_N^k H[k]$ | FFT butterfly (first half) |
-| $X[k+N/2] = G[k] - W_N^k H[k]$ | FFT butterfly (second half) |
-| $W_N^k = e^{-j2\\pi k/N}$ | Twiddle factor |
-| $O(N \\log_2 N)$ vs $O(N^2)$ | FFT vs DFT complexity |
-| $N$ must be $2^m$ | Radix-2 requirement |`,
+| $H(s) = \\frac{Y(s)}{X(s)} = \\frac{B(s)}{A(s)}$ | Continuous transfer function |
+| $\\text{Re}(p_i) < 0$ | Continuous-time stability criterion |
+| $|H(j\\omega)|_{\\text{dB}} = 20\\log_{10}|H(j\\omega)|$ | Bode magnitude (dB) |
+| $\\phi(\\omega) = \\arg H(j\\omega)$ | Bode phase response |
+| $X(z) = \\sum_{n=-\\infty}^{\\infty} x[n] z^{-n}$ | Two-sided Z-transform |
+| $z = e^{sT}$ | $s$-plane to $z$-plane relation |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 9: IIR Filter Design
+  // WEEK 9: Z-Plane Transfer Functions & Stability
   // ═══════════════════════════════════════════════════
   {
     id: 9,
-    title: 'IIR Filter Design',
-    bigPicture: `## Designing Filters That Feed Back
+    title: 'Z-Plane Transfer Functions & Stability',
+    bigPicture: `## Analyzing Discrete LTI Systems in the Complex $z$-Plane
 
-Now we start **designing** systems rather than just analyzing them. An **IIR (Infinite Impulse Response)** filter has feedback — its output depends on previous outputs:
+Building directly on the Z-transform from Week 8, this week connects the continuous $s$-plane to the discrete $z$-plane through $z = e^{sT}$ and gives us a geometric toolkit for discrete filters:
 
-$$y[n] = \\sum_{k=0}^{M} b_k x[n-k] - \\sum_{k=1}^{N} a_k y[n-k]$$
+$$H(z) = \\frac{Y(z)}{X(z)} = \\frac{\\sum_{k=0}^{M} b_k z^{-k}}{1 + \\sum_{k=1}^{N} a_k z^{-k}}$$
 
-The feedback means the impulse response goes on forever (hence "infinite"). IIR filters can achieve sharp frequency selectivity with fewer coefficients than FIR filters, but they can be **unstable** if poles aren't inside the unit circle.
+- **Causal Stability**: The left-half $s$-plane maps inside the unit circle ($|z| < 1$). A causal discrete system is BIBO stable if and only if all poles lie strictly inside the unit circle (its ROC includes $|z| = 1$).
+- **Frequency Response Geometry**: Evaluating $H(z)$ on the unit circle $z = e^{j\\omega}$ lets you read passbands and stopbands directly from pole and zero distances.
 
-> **Connection to Week 5**: The transfer function $H(z) = B(z)/A(z)$ we studied in the Z-transform is exactly how we describe IIR filters. Now we learn how to **choose** those coefficients.`,
+> **Connection**: Once you know how pole and zero locations shape $|H(e^{j\\omega})|$, you are ready to place poles and zeros deliberately to design digital IIR filters in Week 10.`,
 
     concepts: [
       {
@@ -2593,47 +2616,84 @@ explanation: For a causal system, BIBO stability requires that the impulse respo
 `,
     labWalkthrough: `## 🔬 Lab 09 Walkthrough
 
-This lab walks through practical implementations of the concepts covered in this week's homework. The following code demonstrates step-by-step applications.
+This lab investigates **Z-plane poles, Regions of Convergence (ROC), and BIBO stability** for the discrete-time transfer function:
 
-### Step 1: IIR Filter Design (Butterworth)
+$$H(z) = \\frac{1}{z - 0.5} = \\frac{z^{-1}}{1 - 0.5z^{-1}}$$
+
+### Step 1: Causal vs. Anti-Causal ROC & Impulse Response
+- **Pole location**: $z = 0.5$ (strictly inside the unit circle).
+- **Causal ROC ($|z| > 0.5$)**: Includes the unit circle $|z|=1$. Expanding in powers of $z^{-1}$ yields $h[n] = (0.5)^{n-1} u[n-1]$, with $\\sum_{n=-\\infty}^{\\infty} |h[n]| = 2 < \\infty$ (**BIBO stable**). From the difference equation, $y[n] = 0.5y[n-1] + x[n-1]$.
+- **Anti-causal ROC ($|z| < 0.5$)**: Excludes the unit circle. Expanding in positive powers of $z$ yields $h[n] = -2^{1-n} u[-n]$, whose sum diverges (**unstable**).
 
 \`\`\`python
 import numpy as np
-from scipy import signal
 import matplotlib.pyplot as plt
+from scipy import signal
 
-# Design specifications
-fs = 1000       # Sampling frequency in Hz
-fc = 100        # Cutoff frequency in Hz
-order = 4       # Filter order
+# H(z) = z^-1 / (1 - 0.5 z^-1)  =>  b = [0, 1], a = [1, -0.5]
+b = [0.0, 1.0]
+a = [1.0, -0.5]
 
-# Design a 4th-order lowpass Butterworth IIR filter
-b, a = signal.butter(order, fc, btype='low', fs=fs)
+zeros = np.roots(b)
+poles = np.roots(a)
+print("Poles:", poles, "| Causal BIBO Stable?", np.all(np.abs(poles) < 1))
 
-# Compute frequency response
-w, h = signal.freqz(b, a, fs=fs)
+# Simulate causal impulse response via lfilter
+n = np.arange(0, 15)
+delta = np.zeros_like(n, dtype=float)
+delta[0] = 1.0
+h_causal = signal.lfilter(b, a, delta)
 
-# Plot magnitude response
-plt.figure()
-plt.plot(w, 20 * np.log10(abs(h)))
-plt.title('Butterworth Lowpass Filter Response')
-plt.xlabel('Frequency (Hz)')
-plt.ylabel('Magnitude (dB)')
-plt.grid()
-plt.axvline(fc, color='red', linestyle='--')
+# Theoretical causal impulse response: (0.5)^(n-1) * u[n-1]
+h_theory = np.where(n >= 1, 0.5 ** (n - 1), 0.0)
+
+# Frequency response on the unit circle z = exp(j*omega)
+w, H = signal.freqz(b, a, worN=512)
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
+
+# 1) Z-plane Pole-Zero Diagram
+theta = np.linspace(0, 2 * np.pi, 200)
+axes[0].plot(np.cos(theta), np.sin(theta), '--', color='gray', label='Unit Circle')
+axes[0].scatter(np.real(poles), np.imag(poles), marker='x', s=90, color='red', label='Pole (z=0.5)')
+axes[0].axhline(0, color='black', lw=0.6)
+axes[0].axvline(0, color='black', lw=0.6)
+axes[0].set_aspect('equal')
+axes[0].set_xlim(-1.4, 1.4)
+axes[0].set_ylim(-1.4, 1.4)
+axes[0].set_title('Z-Plane (ROC: |z| > 0.5)')
+axes[0].legend(fontsize=8)
+axes[0].grid(True, alpha=0.3)
+
+# 2) Causal Impulse Response
+axes[1].stem(n, h_causal, linefmt='C0-', markerfmt='C0o', label='Simulated h[n]')
+axes[1].plot(n, h_theory, 'r--', label='Theory $(0.5)^{n-1}u[n-1]$')
+axes[1].set_title('Causal Impulse Response')
+axes[1].set_xlabel('Sample n')
+axes[1].legend(fontsize=8)
+axes[1].grid(True, alpha=0.3)
+
+# 3) Magnitude Frequency Response
+axes[2].plot(w / np.pi, np.abs(H), color='green', lw=2)
+axes[2].set_title('Magnitude $|H(e^{j\\\\omega})|$')
+axes[2].set_xlabel('Normalized Freq ($\\\\times \\\\pi$ rad/sample)')
+axes[2].grid(True, alpha=0.3)
+
+plt.tight_layout()
 plt.show()
 \`\`\`
 
-*Explanation*: We use the \`signal.butter\` function to design an IIR filter. It calculates the difference equation coefficients (b for feedforward, a for feedback). We then compute the frequency response using \`signal.freqz\` and plot it, confirming the -3dB cutoff at exactly 100 Hz.
+*Explanation*: The single real pole at $z = 0.5$ sits close to DC ($z = 1$), producing a smooth low-pass magnitude response ($|H(1)| = 2$, $|H(-1)| = 2/3$) and a geometrically decaying causal impulse response whose total absolute sum converges to $2$.
 `,
 
     keyFormulas: `## Week 9 Key Formulas
 
 | Formula | Description |
 |---------|-------------|
-| $H(z) = \\frac{B(z)}{A(z)} = \\frac{\\sum b_k z^{-k}}{1 + \\sum a_k z^{-k}}$ | IIR transfer function |
-| $s = \\frac{2}{T_s} \\frac{1-z^{-1}}{1+z^{-1}}$ | Bilinear transform |
-| $\\omega = 2\\arctan(\\Omega T_s / 2)$ | Frequency warping |
-| $\\|H_B(j\\Omega)\\|^2 = \\frac{1}{1+(\\Omega/\\Omega_c)^{2N}}$ | Butterworth response |`,
+| $z = e^{sT} = e^{\\sigma T} e^{j\\omega T}$ | Exponential $s$-to-$z$ mapping |
+| $H(z) = \\frac{Y(z)}{X(z)} = \\frac{\\sum_{k=0}^{M} b_k z^{-k}}{1 + \\sum_{k=1}^{N} a_k z^{-k}}$ | Discrete LTI transfer function |
+| Unit circle $\\|z\\| = 1 \\subset \\text{ROC}$ | General BIBO stability criterion |
+| Causal stable iff all poles $\\|p_i\\| < 1$ | Causal pole-location condition |
+| $H(e^{j\\omega}) = \\left. H(z) \\right\\|_{z = e^{j\\omega}}$ | Frequency response on unit circle |`,
   },
 ];

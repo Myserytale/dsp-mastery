@@ -75,11 +75,6 @@ export default function PdfViewer({ pdfUrl }: PdfViewerProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [pageNumber, goToPage]);
 
-  // Update page input when page changes externally
-  useEffect(() => {
-    setPageInput(String(pageNumber));
-  }, [pageNumber]);
-
   if (!pdfUrl) {
     return (
       <div className="flex-1 flex items-center justify-center p-8 text-center h-full">

@@ -4,5 +4,7 @@ dist/
 venv/
 __pycache__/
 *.pyc
+*.log
+dsp-app/backend/.tmp_code/
 .DS_Store
 ~/

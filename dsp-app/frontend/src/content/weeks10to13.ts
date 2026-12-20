@@ -2,20 +2,20 @@ import type { WeekContent } from './weeks1to5';
 
 export const weeks10to13: WeekContent[] = [
   // ═══════════════════════════════════════════════════
-  // WEEK 10: FIR Filter Design
+  // WEEK 10: IIR Filter Design & Discretization
   // ═══════════════════════════════════════════════════
   {
     id: 10,
-    title: 'FIR Filter Design',
-    bigPicture: `## Filters Without Feedback
+    title: 'IIR Filter Design & Discretization',
+    bigPicture: `## Designing Digital IIR Filters
 
-Last week we designed IIR filters — powerful but potentially unstable. **FIR (Finite Impulse Response)** filters use only feedforward:
+Now we turn pole-zero analysis (Week 9) into active **filter synthesis**. Digital filters shape a signal's spectrum according to passband, stopband, cutoff ($-3\\text{ dB}$), ripple, and rolloff specifications.
 
-$$y[n] = \\sum_{k=0}^{M} b_k \\, x[n-k]$$
+This week covers both **direct $z$-plane design** (placing zeros on the unit circle for notch/low-pass rejection and poles inside for narrow bandwidth) and **analog-to-digital discretization**, led by the **Bilinear Transform**:
 
-No feedback means **always stable** and can have **linear phase** (all frequencies delayed equally). The tradeoff: you need more coefficients for the same sharpness.
+$$s = \\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}}, \\qquad \\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\\omega_c}{2}\\right)$$
 
-> **Connection to Week 2**: An FIR filter IS just convolution with a finite-length $h[n]$. Everything we learned about convolution applies directly.`,
+> **Connection**: The Bilinear Transform maps the entire stable left-half $s$-plane inside the unit circle without aliasing — next week (Week 11) combines it with classical Butterworth, Chebyshev, and Elliptic prototypes.`,
 
     concepts: [
       {
@@ -127,7 +127,7 @@ The Nyquist frequency is exactly half the sampling rate ($f_s / 2$). It represen
 ### 📌 Problem 13: Design a lowpass filter for signals sampled at 16 Hz such that the direct current gain is unity and the cutoff frequency is at 4Hz. Hint: Use the direct design method with a single zero and pole.
 - **Sampling rate ($f_s$)**: $16$ Hz.
 - **Cutoff frequency ($f_c$)**: $4$ Hz.
-- The corresponding digital angular frequency is $\omega_c = 2\\pi (f_c / f_s) = 2\\pi (4 / 16) = \\pi / 2$.
+- The corresponding digital angular frequency is $\\omega_c = 2\\pi (f_c / f_s) = 2\\pi (4 / 16) = \\pi / 2$.
 - For a first-order low-pass filter, place a zero at $z = -1$ (Nyquist, to stop high frequencies) and a pole at $z = a$ on the real axis.
 - The transfer function is $H(z) = K \\frac{z + 1}{z - a}$.
 - At the cutoff $\\omega = \\pi/2$, $z = j$. The squared magnitude must be half the DC power ($-3$ dB):
@@ -151,7 +151,7 @@ Critical parameters:
 Notch depth is the maximum reduction in signal amplitude at the exact center frequency of the notch filter, usually expressed in decibels (dB). Because a notch filter's stopband is effectively just a single point (or a tiny sliver of frequencies), the notch depth serves as the peak stop-band attenuation. A deeper notch indicates a more complete suppression of the unwanted frequency.
 
 ### 📌 Problem 16: Design a notch filter with notch frequency of 20 Hz for signals sampled at 160 Hz. Attenuation should be of at least 40 dB and the bandwidth of 4 Hz. The gain in the passband should be unity. Hint: Use the direct design method with two poles and two zeros.
-- **Digital notch frequency**: $\omega_0 = 2\\pi (20 / 160) = \\pi / 4$.
+- **Digital notch frequency**: $\\omega_0 = 2\\pi (20 / 160) = \\pi / 4$.
 - Place two zeros on the unit circle at angles $\\pm \\pi/4$ to create an infinite depth notch:
   $z_{1,2} = e^{\\pm j \\pi/4}$.
 - Place two poles at the same angles but slightly inside the unit circle at radius $r$ to keep the notch narrow:
@@ -204,14 +204,14 @@ The bilinear transform is a mathematical mapping used to convert a continuous-ti
 It works by substituting $s$ with:
 $$s = \\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}}$$
 where $T$ is the sampling period.
-**Example**: Digitizing a simple 1st-order analog lowpass filter $H(s) = \\frac{\Omega_c}{s + \Omega_c}$:
-$$H(z) = \\frac{\Omega_c}{\\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}} + \Omega_c} = \\frac{\Omega_c (1 + z^{-1})}{\\frac{2}{T} (1 - z^{-1}) + \Omega_c (1 + z^{-1})}$$
+**Example**: Digitizing a simple 1st-order analog lowpass filter $H(s) = \\frac{\\Omega_c}{s + \\Omega_c}$:
+$$H(z) = \\frac{\\Omega_c}{\\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}} + \\Omega_c} = \\frac{\\Omega_c (1 + z^{-1})}{\\frac{2}{T} (1 - z^{-1}) + \\Omega_c (1 + z^{-1})}$$
 After expanding, you get a valid IIR digital filter function $H(z)$.
 
 ### 📌 Problem 19: Derive the bilinear transformation formula.
 The bilinear transform approximates continuous integration using the trapezoidal rule.
 The continuous-time integration definition:
-$$y(t) = \int_{0}^{t} x(\\tau) d\\tau$$
+$$y(t) = \\int_{0}^{t} x(\\tau) d\\tau$$
 In the Laplace domain, integration is represented by $H(s) = \\frac{1}{s}$, meaning $Y(s) = \\frac{1}{s} X(s)$.
 In discrete-time, applying the trapezoidal approximation to the integral gives the difference equation:
 $$y[n] = y[n-1] + \\frac{T}{2} (x[n] + x[n-1])$$
@@ -227,11 +227,11 @@ $$s = \\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}}$$
 
 ### 📌 Problem 20: Design a low-pass IIR filter with a cutoff frequency of 5 Hz and a sampling frequency of 20 Hz using the bilinear transform method. Provide the filter coefficients.
 - **Sampling rate**: $f_s = 20$ Hz $\\implies T = 0.05$ s.
-- **Digital cutoff frequency**: $\omega_c = 2\\pi (5 / 20) = \\pi/2$ rad/sample.
+- **Digital cutoff frequency**: $\\omega_c = 2\\pi (5 / 20) = \\pi/2$ rad/sample.
 - **Pre-warped analog cutoff frequency**: 
-  $$\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\omega_c}{2}\\right) = \\frac{2}{0.05} \\tan\\left(\\frac{\\pi}{4}\\right) = 40 \\times 1 = 40 \\text{ rad/s}$$
+  $$\\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\\omega_c}{2}\\right) = \\frac{2}{0.05} \\tan\\left(\\frac{\\pi}{4}\\right) = 40 \\times 1 = 40 \\text{ rad/s}$$
 - **Analog prototype** (1st-order Butterworth):
-  $$H(s) = \\frac{\Omega_c}{s + \Omega_c} = \\frac{40}{s + 40}$$
+  $$H(s) = \\frac{\\Omega_c}{s + \\Omega_c} = \\frac{40}{s + 40}$$
 - **Apply Bilinear Transform substitution**:
   $$H(z) = \\frac{40}{40 \\frac{1 - z^{-1}}{1 + z^{-1}} + 40} = \\frac{1}{\\frac{1 - z^{-1}}{1 + z^{-1}} + 1}$$
   $$H(z) = \\frac{1 + z^{-1}}{(1 - z^{-1}) + (1 + z^{-1})} = \\frac{1 + z^{-1}}{2} = 0.5 + 0.5z^{-1}$$
@@ -243,14 +243,14 @@ $$s = \\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}}$$
 Because the bilinear transform compresses the infinite analog frequency domain into the finite digital frequency domain ($0$ to Nyquist), the mapping between analog frequencies ($\\Omega$) and digital frequencies ($\\omega$) is highly non-linear. This distortion is called "frequency warping".
 If we map an analog filter directly, its cutoff frequency will land at the wrong digital frequency. To compensate, we use **pre-warping**: we intentionally shift the analog design cutoff frequency so that, after the non-linear transformation, it lands exactly at our target digital cutoff frequency.
 It is applied by designing the analog prototype using the pre-warped frequency:
-$$\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\omega_c}{2}\\right)$$
+$$\\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\\omega_c}{2}\\right)$$
 
-### 📌 Problem 22: Estimate the correction in the cutoff frequency $\omega_c$ for a sampling rate of 100 Hz using the prewarping method.
-Let the desired digital cutoff frequency be $f_c$. The digital angular frequency is $\omega_c = \\frac{2\\pi f_c}{100}$.
-Without prewarping (linear mapping), the corresponding analog frequency would be $\Omega_{linear} = \\frac{\omega_c}{T} = 200\\pi \\frac{f_c}{100} = 2\\pi f_c$.
+### 📌 Problem 22: Estimate the correction in the cutoff frequency $\\omega_c$ for a sampling rate of 100 Hz using the prewarping method.
+Let the desired digital cutoff frequency be $f_c$. The digital angular frequency is $\\omega_c = \\frac{2\\pi f_c}{100}$.
+Without prewarping (linear mapping), the corresponding analog frequency would be $\\Omega_{linear} = \\frac{\\omega_c}{T} = 200\\pi \\frac{f_c}{100} = 2\\pi f_c$.
 Using prewarping, the corrected analog frequency is:
-$$\Omega_{prewarped} = \\frac{2}{T} \\tan\\left(\\frac{\omega_c}{2}\\right) = 200 \\tan\\left(\\frac{\\pi f_c}{100}\\right)$$
-For small $f_c$ (low frequencies), $\\tan(x) \\approx x$, so $\Omega_{prewarped} \\approx 2\\pi f_c$, requiring very little correction. However, as $f_c$ approaches the Nyquist frequency ($50$ Hz), $\\tan(x)$ grows non-linearly toward infinity. For instance, at $f_c = 25$ Hz, $\Omega_{linear} = 50\\pi \\approx 157$ rad/s, while $\Omega_{prewarped} = 200 \\tan(\\pi/4) = 200$ rad/s. The correction accommodates for the divergence of the tangent function as frequencies increase.
+$$\\Omega_{prewarped} = \\frac{2}{T} \\tan\\left(\\frac{\\omega_c}{2}\\right) = 200 \\tan\\left(\\frac{\\pi f_c}{100}\\right)$$
+For small $f_c$ (low frequencies), $\\tan(x) \\approx x$, so $\\Omega_{prewarped} \\approx 2\\pi f_c$, requiring very little correction. However, as $f_c$ approaches the Nyquist frequency ($50$ Hz), $\\tan(x)$ grows non-linearly toward infinity. For instance, at $f_c = 25$ Hz, $\\Omega_{linear} = 50\\pi \\approx 157$ rad/s, while $\\Omega_{prewarped} = 200 \\tan(\\pi/4) = 200$ rad/s. The correction accommodates for the divergence of the tangent function as frequencies increase.
 
 ### 📌 Problem 23: Derive up to second order the pre-warp correction using the MacLaurin series.
 The pre-warping relationship is:
@@ -260,8 +260,8 @@ Substitute $x = \\frac{\\omega}{2}$:
 $$\\tan\\left(\\frac{\\omega}{2}\\right) = \\left(\\frac{\\omega}{2}\\right) + \\frac{1}{3} \\left(\\frac{\\omega}{2}\\right)^3 + \\dots = \\frac{\\omega}{2} + \\frac{\\omega^3}{24} + \\dots$$
 Then $\\Omega$ is expanded as:
 $$\\Omega = \\frac{2}{T} \\left( \\frac{\\omega}{2} + \\frac{\\omega^3}{24} + \\dots \\right) = \\frac{\\omega}{T} + \\frac{\\omega^3}{12T}$$
-Since $\\frac{\\omega}{T}$ is simply the desired linear analog frequency $\Omega_{linear}$, the pre-warped frequency $\\Omega$ can be rewritten as:
-$$\\Omega \\approx \Omega_{linear} + \\frac{T^2 \Omega_{linear}^3}{12}$$
+Since $\\frac{\\omega}{T}$ is simply the desired linear analog frequency $\\Omega_{linear}$, the pre-warped frequency $\\Omega$ can be rewritten as:
+$$\\Omega \\approx \\Omega_{linear} + \\frac{T^2 \\Omega_{linear}^3}{12}$$
 Because the MacLaurin series for tangent only contains odd power terms, the second-order term ($\\omega^2$) is strictly zero. The first non-linear correction factor is the cubic term $\\frac{\\omega^3}{12T}$.
 
 ### 📌 Problem 24: Explain the impulse-invariant method for designing IIR filters. How does it work and what are its main advantages and disadvantages?
@@ -391,35 +391,36 @@ semilogy(w, gain, 'k-', linewidth=2, alpha=1)
 \`\`\`
 - **Pole-Zero Extraction**: Cell 6 uses the \`.to_zpk()\` method to automatically calculate and output the exact zeros and poles of the transfer function.
 - **Frequency Response Verification**: Cell 7 calculates the frequency response of the filter using two distinct SciPy functions:
-  1. \`freqresp()\`: Computes the complex array $H(e^{j\\omega})$ from which magnitude is manually derived using $20\log_{10}(|H|)$.
+  1. \`freqresp()\`: Computes the complex array $H(e^{j\\omega})$ from which magnitude is manually derived using $20\\log_{10}(|H|)$.
   2. \`bode()\`: Directly calculates the magnitude gain in decibels.
 - **Observations**: Plotting the manually calculated dB magnitude (thick red line) beneath the direct output of \`bode()\` (thin black line) shows a 100% overlap, verifying that both methods correctly compute the exact same frequency domain magnitude response.`,
     keyFormulas: `## Week 10 Key Formulas
 
 | Formula | Description |
 |---------|-------------|
-| $y[n] = \\sum_{k=0}^{M} b_k x[n-k]$ | FIR filter (no feedback) |
-| $h[n] = h_d[n] \\cdot w[n]$ | Window method |
-| $h_d[n] = \\frac{\\sin(\\omega_c(n-M/2))}{\\pi(n-M/2)}$ | Ideal lowpass impulse response |
-| $h[n] = h[M-n]$ | Linear phase condition |
-| $M \\approx \\frac{A - 7.95}{14.36 \\Delta f / f_s}$ | Kaiser order estimate |`,
+| $s = \\frac{2}{T} \\frac{1 - z^{-1}}{1 + z^{-1}}$ | Bilinear transform mapping |
+| $\\Omega_c = \\frac{2}{T} \\tan\\left(\\frac{\\omega_c}{2}\\right)$ | Pre-warped analog cutoff |
+| $h[n] = T \\, h_a(nT), \\quad z_k = e^{s_k T}$ | Impulse-invariant discretization |
+| $r \\approx 1 - \\pi \\frac{\\text{BW}}{f_s}$ | Direct notch pole radius |
+| $H(z) = K \\frac{z^2 - 2\\cos(\\omega_0)z + 1}{z^2 - 2r\\cos(\\omega_0)z + r^2}$ | 2nd-order digital notch filter |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 11: Filter Structures & Implementation
+  // WEEK 11: Classical IIR, Notch & FIR Foundations
   // ═══════════════════════════════════════════════════
   {
     id: 11,
-    title: 'Filter Structures & Implementation',
-    bigPicture: `## From Math to Hardware
+    title: 'Classical IIR, Notch & FIR Foundations',
+    bigPicture: `## Classical Prototypes, Precision Notches & Entering FIR Filters
 
-You've designed a filter (coefficients $b_k, a_k$). But **how** you implement it matters for numerical precision, memory, and computational efficiency.
+Week 11 bridges classical **IIR filter families** (Butterworth, Chebyshev Type I & II, Elliptic) with hands-on **second-order notch filter synthesis** (Lab 11) and introduces **Finite Impulse Response (FIR)** difference equations (Homework 11):
 
-The same transfer function $H(z)$ can be realized in multiple ways — Direct Form I, Direct Form II, cascade, parallel — each with different tradeoffs in quantization noise and overflow behavior.
+$$H_{\\text{notch}}(z) = K \\frac{1 - 2\\cos(\\omega_0)z^{-1} + z^{-2}}{1 - 2r\\cos(\\omega_0)z^{-1} + r^2 z^{-2}}, \\qquad y_{\\text{FIR}}[n] = \\sum_{k=0}^{M} b_k x[n-k]$$
 
-This week also covers **notch filters** — a practical design technique for removing a specific frequency (like 50/60 Hz power line noise from biomedical signals).
+- **IIR Prototype Trade-offs**: Butterworth is maximally flat, Chebyshev trades passband/stopband ripple for steeper rolloff, and Elliptic achieves the sharpest possible transition for a given order.
+- **FIR Guarantees**: Eliminating feedback guarantees unconditional BIBO stability and enables exact **linear phase** when $h[n] = \\pm h[M - n]$.
 
-> **Connection**: This is where theory meets practice. A mathematically identical filter can behave differently on real hardware due to finite precision arithmetic.`,
+> **Connection**: Week 12 dives deep into Fourier/Window FIR filter synthesis alongside time-frequency analysis (STFT & Wavelets).`,
 
     concepts: [
       {
@@ -444,7 +445,7 @@ This week also covers **notch filters** — a practical design technique for rem
       },
     ],
 
-    homeworkGuide: `## 📝 Homework 11 Solutions\n\n[Open HW PDF →](/pdfs/hw11.pdf)\n\n## 📝 Homework 11 Solutions
+    homeworkGuide: `## 📝 Homework 11 Solutions
 
 ### 📌 Problem 1: What do we mean by a finite impulse response (FIR) filter? How does it differ from IIR filters in terms of their linear constant-coefficient difference equation?
 A **Finite Impulse Response (FIR)** filter is a filter whose impulse response $h[n]$ is of finite duration, meaning it settles to zero in finite time. In terms of the linear constant-coefficient difference equation (LCCDE), the output of an FIR filter depends only on the current and past input values, and not on past output values.
@@ -1131,27 +1132,28 @@ This completes the FIR filter design walkthrough.`,
 
 | Formula | Description |
 |---------|-------------|
-| $H(z) = \\frac{1 - 2\\cos(\\omega_0)z^{-1} + z^{-2}}{1 - 2r\\cos(\\omega_0)z^{-1} + r^2 z^{-2}}$ | Notch filter |
-| Direct Form I: $M + N$ delays | Memory requirement |
-| Direct Form II: $\\max(M, N)$ delays | Reduced memory |
-| Cascade: $H(z) = \\prod H_i(z)$ | Second-order sections |`,
+| $\\|H_B(j\\Omega)\\|^2 = \\frac{1}{1 + (\\Omega / \\Omega_c)^{2N}}$ | Butterworth magnitude squared |
+| $H_{\\text{notch}}(z) = K \\frac{1 - 2\\cos(\\omega_0)z^{-1} + z^{-2}}{1 - 2r\\cos(\\omega_0)z^{-1} + r^2 z^{-2}}$ | 2nd-order notch filter |
+| $y[n] = \\sum_{k=0}^{M} b_k x[n-k]$ | FIR difference equation ($a_k = 0$) |
+| $h[n] = \\pm h[M-n]$ | Linear-phase symmetry condition |
+| $\\tau_g = M / 2$ | Constant FIR group delay |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 12: Advanced Topics & Applications
+  // WEEK 12: FIR Window Design, STFT & Wavelets
   // ═══════════════════════════════════════════════════
   {
     id: 12,
-    title: 'Advanced Topics & Applications',
-    bigPicture: `## DSP in the Real World
+    title: 'FIR Window Design, STFT & Wavelets',
+    bigPicture: `## Linear-Phase FIR Synthesis & Time-Frequency Analysis
 
-Everything we've learned comes together when we process **real signals** — audio recordings, EEG brain signals, communication channels. This week covers:
+This week completes our digital filtering toolkit with the **Fourier/Window FIR design method** and moves beyond stationary spectra into **time-frequency representations** for real audio and EEG signals:
 
-1. **Multirate processing** — changing the sampling rate (decimation/interpolation)
-2. **Spectrograms** — seeing how frequency content changes over time
-3. **Applying filters** to real audio and biomedical data
+1. **Windowed FIR Filters**: Truncating an ideal sinc impulse response and tapering it with a window $w[n]$ suppresses Gibbs ripples while preserving exact linear phase.
+2. **STFT & Heisenberg Uncertainty**: Sliding-window Fourier transforms reveal how frequencies evolve in time, subject to the fundamental limit $\\sigma_t \\sigma_f \\ge \\frac{1}{4\\pi}$.
+3. **Wavelet Transforms (CWT & DWT)**: Adaptive time-frequency scaling resolves sharp high-frequency transients and slow low-frequency drifts simultaneously.
 
-> **The journey**: Signals (W1) → Systems (W2) → Frequency analysis (W3-8) → Filter design (W9-11) → **Real applications** (this week).`,
+> **Connection**: Week 13 applies these time-frequency and wavelet tools to real EEG sleep spindles, colored $1/f^\\alpha$ noises, and nonlinear dynamical systems.`,
 
     concepts: [
       {
@@ -1183,7 +1185,7 @@ Everything we've learned comes together when we process **real signals** — aud
       },
     ],
 
-    homeworkGuide: `## 📝 Homework 12 Solutions\n\n[Open HW PDF →](/pdfs/hw12.pdf)\n\n## 📝 Homework 12 Solutions
+    homeworkGuide: `## 📝 Homework 12 Solutions
 
 ### 📌 Problem 1: Filtering White Noise with a Bandpass FIR Filter
 
@@ -1813,44 +1815,38 @@ show()
 
 | Formula | Description |
 |---------|-------------|
-| Decimation by $M$: $y[n] = x[nM]$ | Downsampling |
-| Interpolation by $L$: insert $L-1$ zeros | Upsampling |
-| Anti-alias cutoff: $\\omega_c = \\pi/M$ | Required before decimation |
-| $\\text{STFT}(m,k) = \\sum x[n] w[n-mR] e^{-j2\\pi kn/N}$ | Short-Time FT |
-| $\\Delta f \\cdot \\Delta t \\geq \\frac{1}{4\\pi}$ | Uncertainty principle |`,
+| $h[n] = h_d[n] \\cdot w[n]$ | Windowed FIR filter design |
+| $h_d[n] = \\frac{\\sin(\\omega_c(n - M/2))}{\\pi(n - M/2)}$ | Ideal causal low-pass sinc |
+| $\\text{STFT}(m, \\omega) = \\sum_n x[n] w[n - mR] e^{-j\\omega n}$ | Short-Time Fourier Transform |
+| $\\sigma_t \\cdot \\sigma_f \\geq \\frac{1}{4\\pi}$ | Heisenberg uncertainty principle |
+| $\\psi_{\\tau,s}(t) = \\frac{1}{\\sqrt{\\|s\\|}} \\psi\\left(\\frac{t - \\tau}{s}\\right)$ | Scaled & shifted wavelet atom |`,
   },
 
   // ═══════════════════════════════════════════════════
-  // WEEK 13: Review & Exam Preparation
+  // WEEK 13: Colored Noise, Nonlinear Dynamics & Review
   // ═══════════════════════════════════════════════════
   {
     id: 13,
-    title: 'Review & Exam Preparation',
-    bigPicture: `## The Complete Picture
+    title: 'Colored Noise, Nonlinear Dynamics & Review',
+    bigPicture: `## Advanced Signal Models & The Complete DSP Pipeline
 
-Here's how everything connects — the entire DSP course in one flow:
+In our final lecture week, we extend linear DSP to **stochastic $1/f^\\alpha$ colored noises**, **nonlinear dynamical systems** (phase space attractors & Takens' time-delay embedding), **surrogate data testing**, and **functional connectivity / phase coherence** — while connecting the full semester pipeline end-to-end:
 
-\`\`\`
-Real-world signal → [Sample] → x[n]
-                                 ↓
-                    [Analyze: DTFT / DFT / FFT / Z-transform]
-                                 ↓
-                         X(e^jω) or X(z)
-                                 ↓
-                    [Design filter: IIR or FIR]
-                                 ↓
-                         H(z) = B(z)/A(z)
-                                 ↓
-                    [Implement: Direct/Cascade/Parallel]
-                                 ↓
-                    [Apply: Convolution or DFT method]
-                                 ↓
-                            y[n] (output)
-                                 ↓
-                    [Reconstruct if needed]
+\`\`\`text
+Real-world signal → [Anti-Alias & Sample] → x[n]
+                                             ↓
+                    [Analyze: FT / DFT / FFT / Welch / Laplace / Z]
+                                             ↓
+                              X(f), S(f), H(s) or H(z)
+                                             ↓
+                    [Design Filter: Direct / Bilinear IIR / Windowed FIR]
+                                             ↓
+                    [Time-Frequency & Nonlinear: STFT / CWT / Embedding]
+                                             ↓
+                             y[n] (processed signal)
 \`\`\`
 
-Every week taught one piece of this pipeline. Now you can go from a real signal to a processed result.`,
+Every week taught one link in this chain — from discrete sequences and convolution through spectral analysis, filters, wavelets, and real biomedical signals.`,
 
     concepts: [
       {
@@ -1998,59 +1994,116 @@ answer: b
 explanation: Preserving the QRS waveform shape requires linear phase (equal group delay at all frequencies), which rules out IIR filters for this critical application. A notch filter at 50 Hz removes only the interference while passing all other frequencies including the QRS complex components. FIR design guarantees the linear phase needed for waveform fidelity. Option (a) is wrong — IIR filters have non-linear phase, which distorts the QRS shape, and a bandpass is the wrong topology for removing a single frequency. Option (c) is wrong — an allpass filter changes phase but not magnitude, so it cannot remove the 50 Hz interference. Option (d) is wrong — decimation reduces the sampling rate and would cause aliasing, not frequency-selective removal.
 \`\`\`
 `,
-    labWalkthrough: `## Course Lab Summary
+    labWalkthrough: `## 🔬 Lab 13 Walkthrough: Continuous Wavelets & Course Lab Summary
+
+### Step 1: Continuous Wavelet Transform (CWT) & Colored Noise Demo
+Lab 13 applies the **Continuous Wavelet Transform (Morlet wavelet)** to non-stationary biomedical signals (such as sleep spindles in EEG) and explores $1/f^\\alpha$ spectral slopes.
+
+\`\`\`python
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal
+
+# Synthesize a non-stationary EEG-like signal with 14 Hz sleep spindle bursts
+fs = 250.0
+t = np.arange(0, 6.0, 1 / fs)
+rng = np.random.default_rng(7)
+
+# Background 1/f-like pink noise + 10 Hz alpha + transient 14 Hz spindle at t = 2.5s
+white = rng.normal(0, 0.35, len(t))
+freqs_fft = np.fft.rfftfreq(len(t), 1 / fs)
+pink_spec = np.fft.rfft(white) / np.maximum(freqs_fft, 0.5) ** 0.5
+pink = np.fft.irfft(pink_spec, n=len(t))
+
+spindle_env = np.exp(-0.5 * ((t - 2.5) / 0.35) ** 2)
+sig = pink + 0.5 * np.sin(2 * np.pi * 6 * t) + 1.4 * spindle_env * np.sin(2 * np.pi * 14 * t)
+
+# Continuous Wavelet Transform with Morlet wavelet
+widths = np.arange(2, 45)
+cwtmatr = signal.cwt(sig, signal.morlet2, widths, w=6.0)
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 5.5), sharex=True)
+ax1.plot(t, sig, lw=1.0, color='#88c0d0')
+ax1.set_title('Synthetic EEG Signal with 14 Hz Sleep Spindle Burst (t ≈ 2.5 s)')
+ax1.set_ylabel('Amplitude')
+ax1.grid(True, alpha=0.3)
+
+im = ax2.pcolormesh(t, widths, np.abs(cwtmatr), shading='gouraud', cmap='magma')
+ax2.set_title('Continuous Wavelet Transform (Morlet Scalogram)')
+ax2.set_xlabel('Time (s)')
+ax2.set_ylabel('Wavelet Scale')
+fig.colorbar(im, ax=ax2, label='|CWT|')
+plt.tight_layout()
+plt.show()
+\`\`\`
+
+---
+
+## Course Lab Summary
 
 | Lab | Topic | Key Functions |
 |-----|-------|---------------|
 | 01 | Python/NumPy basics | \`np.zeros\`, \`plt.stem\` |
 | 02 | Convolution (5 ways) | \`np.convolve\`, loops, matrix |
 | 03 | FFT as FT approximation | \`np.fft.fft\`, \`fftfreq\`, \`fftshift\` |
-| 04 | Rect/sinc FFT | Symmetry, frequency axis |
+| 04 | Rect/Gaussian FFT | Symmetry, \`fftshift\` |
 | 05 | Sampling/reconstruction | \`ifft\`, sinc interpolation |
 | 06 | FFT implementation | Radix-2 DIT recursive |
-| 07 | Welch PSD | Windowing, averaging |
+| 07 | Welch PSD | Windowing, overlapping segments |
 | 08 | Bode plots | \`scipy.signal.bode\` |
-| 09 | Z-transform stability | ROC, partial fractions |
-| 10 | Pole-zero plots | \`np.roots\`, unit circle |
-| 11 | Notch filter | Pole-zero placement |
-| 12 | Audio/EEG filtering | \`lfilter\`, \`sosfilt\` |
-| 13 | Spectrograms | \`plt.specgram\`, STFT |
+| 09 | Z-transform stability | ROC, poles & zeros |
+| 10 | LTI impulse & Bode | \`signal.lti\`, \`signal.dlti\` |
+| 11 | Notch & FIR design | Pole-zero placement, \`firwin\` |
+| 12 | Audio/EEG filtering | \`butter\`, \`lfilter\`, \`filtfilt\` |
+| 13 | Continuous wavelets | \`signal.cwt\`, \`signal.morlet2\` |
 
-All labs build on each other. The final labs (12-13) use techniques from every previous lab.`,
+All labs build on each other — the final labs (12–13) combine spectral estimation, digital filtering, and time-frequency wavelets on real audio and EEG recordings.`,
 
     keyFormulas: `## Master Formula Sheet
 
 ### Transforms
 | Formula | Name |
 |---------|------|
-| $X(e^{j\\omega}) = \\sum_n x[n] e^{-j\\omega n}$ | DTFT |
+| $X(f) = \\int_{-\\infty}^{\\infty} x(t) e^{-j2\\pi ft} dt$ | Continuous Fourier Transform |
 | $X[k] = \\sum_{n=0}^{N-1} x[n] e^{-j2\\pi kn/N}$ | DFT |
+| $X(s) = \\int_0^{\\infty} x(t) e^{-st} dt$ | Unilateral Laplace Transform |
 | $X(z) = \\sum_n x[n] z^{-n}$ | Z-Transform |
 
 ### Convolution & Filtering
 | Formula | Name |
 |---------|------|
-| $y[n] = \\sum_k x[k] h[n-k]$ | Convolution |
-| $Y(z) = H(z) \\cdot X(z)$ | Freq. domain filtering |
+| $y[n] = \\sum_k x[k] h[n-k]$ | Discrete convolution |
+| $Y(z) = H(z) \\cdot X(z)$ | Transfer function filtering |
 | Stable iff $\\sum \\|h[n]\\| < \\infty$ | BIBO stability |
-| Stable iff all poles $\\|p_i\\| < 1$ | Pole condition |
+| Causal stable iff all poles $\\|p_i\\| < 1$ | Z-plane pole condition |
 
-### Sampling
+### Sampling & Filter Design
 | Formula | Name |
 |---------|------|
-| $f_s \\geq 2f_{\\max}$ | Nyquist theorem |
-| $\\Delta f = f_s / N$ | Frequency resolution |
-
-### Filter Design
-| Formula | Name |
-|---------|------|
-| $H(z) = \\frac{B(z)}{A(z)}$ | Transfer function |
+| $f_s > 2f_{\\max}, \\quad \\Delta f = f_s / N$ | Nyquist & DFT bin spacing |
 | $s = \\frac{2}{T}\\frac{1-z^{-1}}{1+z^{-1}}$ | Bilinear transform |
-| Notch: zeros at $e^{\\pm j\\omega_0}$ | Notch filter |`,
-  }  ,{
+| $\\Omega_c = \\frac{2}{T}\\tan(\\omega_c/2)$ | Frequency pre-warping |
+
+### Colored Noise & Nonlinear Dynamics
+| Formula | Name |
+|---------|------|
+| $S(f) \\propto 1 / f^\\alpha$ | Colored noise ($\\alpha=0$ white, $1$ pink, $2$ brown) |
+| $S_{xx}(f) = \\mathcal{F}\\{R_{xx}(\\tau)\\}$ | Wiener-Khinchin theorem |
+| $\\mathbf{x}(t) = [x(t), x(t+\\tau), \\dots, x(t+(m-1)\\tau)]$ | Takens' time-delay embedding |`,
+  },
+  {
     id: 14,
-    title: 'Final Exam Walkthrough',
-    bigPicture: `## Complete Exam Solution\n\nThis section provides the full solutions for the final exam.`,
+    title: 'Final Exam Walkthrough (2024)',
+    bigPicture: `## July 10, 2024 Final Exam — Complete Walkthrough
+
+This module contains complete, step-by-step solutions to the **July 10, 2024 DSP Final Exam** (matching \`dspexam24d.pdf\` in the PDF Viewer):
+
+- **Part 1 — Theoretical Questions (9 questions)** *(in Homework tab)*: Physical signals, Fourier transform of the Dirac comb, Nyquist limit, anti-aliasing vs. reconstruction filters, impulse response & LTI convolution, decibels, Laplace $s$-plane pole behavior, IIR mapping methods, and wavelet/scaling filter banks.
+- **Part 2 — Analytical Problems (4 problems)** *(in Homework tab)*: System property proofs ($y[n] = x[n]u[n]$ and product system), impulse signal & delayed Z-transform $G(z) = z^{-2}X(z)$, ideal continuous band-stop filter impulse response, and stable $H(z)$ frequency response at $\\omega = 0.2\\pi$.
+- **Part 3 — Python Programming Tasks (3 tasks)** *(in Lab Code tab)*: Bandlimited sampling & Nyquist demonstration, binary time-series (\`data.bin\`) spectrogram / CWT / bandpass filtering, and pre-warped Bilinear Transform bandpass design verified against \`scipy.signal.butter\`.
+
+> [!TIP]
+> Open **📖 Slides** to read the original July 2024 exam PDF side-by-side while reviewing the analytical proofs and running each Python solution directly in the browser IDE.`,
     concepts: [],
     homeworkGuide: `# 🚀 Exam 2024 Solution Guide
 
@@ -2437,6 +2490,16 @@ print(f"Coefficients match? {np.allclose(b_digital, b_numerical)} and {np.allclo
 
 This perfectly verifies that frequency pre-warping combined with the bilinear transform maps the s-domain precisely to the intended discrete z-domain specifications!
 `,
-    keyFormulas: `## Exam Walkthrough\n\nPlease check the Homework and Lab Code tabs for the solutions.`
+    keyFormulas: `## Final Exam (2024) Quick-Reference Formulas
+
+| Formula | Used In |
+|---------|---------|
+| $\\mathcal{F}\\{\\text{III}_T(t)\\} = \\frac{1}{T} \\sum_{k=-\\infty}^{\\infty} \\delta\\left(f - \\frac{k}{T}\\right)$ | Part 1 Q2 (Dirac comb FT) |
+| $f_{\\text{Nyquist}} = f_s / 2, \\quad f_s > 2 f_{\\max}$ | Part 1 Q3 & Task 1 |
+| $L_{\\text{dB}} = 20\\log_{10}(A_1 / A_0) = 10\\log_{10}(P_1 / P_0)$ | Part 1 Q6 (Decibels) |
+| $\\mathcal{Z}\\{\\delta[n-k]\\} = z^{-k}, \\quad z^{-m}X(z) \\leftrightarrow x[n-m]$ | Part 2 Q2 (Z-transform shift) |
+| $h_{\\text{BSF}}(t) = \\delta(t) + \\frac{\\omega_1}{\\pi}\\text{sinc}\\left(\\frac{\\omega_1 t}{\\pi}\\right) - \\frac{\\omega_2}{\\pi}\\text{sinc}\\left(\\frac{\\omega_2 t}{\\pi}\\right)$ | Part 2 Q3 (Ideal band-stop) |
+| $y[n] = \\|H(e^{j\\omega_0})\\| \\cos(\\omega_0 n + \\angle H(e^{j\\omega_0}))$ | Part 2 Q4 (Cosine response) |
+| $s = \\frac{2}{T}\\frac{1-z^{-1}}{1+z^{-1}}, \\quad \\Omega_w = \\frac{2}{T}\\tan\\left(\\frac{\\omega T}{2}\\right)$ | Part 1 Q8 & Task 3 (Bilinear) |`
   }
 ];
